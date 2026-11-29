@@ -237,14 +237,19 @@ async function fazerLogin(){
     document.getElementById("loginScreen").style.display = "none";
     document.getElementById("app").style.display = "block";
     await mostrarCadastroAluno({ ...dados, id: alunoId });
+    // Presidente de associação (lista oficial do Portal FIKARJ): continua aluno/conselho
+    // e ganha a aba "Meus Alunos" (somente leitura) com os alunos da própria associação.
+    const { data: siglaPresidente } = await sb.rpc("curso_presidente_sigla");
     if(meuPapel === "professor"){
       ativarModoProfessor();
       await carregarAlunosProfessor();
     } else if(meuPapel === "conselho"){
       ativarModoConselho();
       await carregarTelaSugestoes();
+      if(siglaPresidente) liberarMeusAlunosPresidente();
     } else {
       carregarTudo();
+      if(siglaPresidente) liberarMeusAlunosPresidente();
     }
   }catch(e){
     erroEl.textContent = "Erro de conexão: " + e.message;
@@ -265,6 +270,18 @@ document.querySelectorAll("nav.tabs button").forEach(btn => {
     document.getElementById("tab-" + btn.dataset.tab).classList.add("ativo");
   });
 });
+
+// ---------- PRESIDENTE DE ASSOCIAÇÃO: aba extra "Meus Alunos" (acesso duplo) ----------
+function liberarMeusAlunosPresidente(){
+  const btnProf = document.getElementById("tabProfessorBtn");
+  btnProf.style.display = "inline-block";
+  let carregado = false;
+  btnProf.addEventListener("click", () => {
+    if(carregado) return;
+    carregado = true;
+    carregarAlunosProfessor();
+  });
+}
 
 // ---------- MODO PROFESSOR (somente leitura) ----------
 function ativarModoProfessor(){
@@ -287,6 +304,7 @@ async function carregarAlunosProfessor(){
     .from("curso_perfis")
     .select("id, nome_completo, faixa, associacao")
     .eq("role", "aluno")
+    .neq("id", alunoId)
     .order("nome_completo");
 
   if(errAlunos){
