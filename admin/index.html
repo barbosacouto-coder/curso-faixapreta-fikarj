@@ -850,7 +850,7 @@ async function carregarAlunos(){
       <td>${escapeHtml(a.associacao || "")}</td>
       <td>${escapeHtml(a.registro_fikarj ?? "")}</td>
       <td>${escapeHtml(a.cnkb || "")}</td>
-      <td>${a.role === "professor" ? '<span class="tag tag-aprovado">Professor</span>' : a.role === "conselho" ? '<span class="tag tag-aprovado">Conselho</span>' : "Aluno"}</td>
+      <td>${a.role === "professor" ? '<span class="tag tag-aprovado">Professor</span>' : "Aluno"}${a.conselho || a.role === "conselho" ? ' <span class="tag tag-aprovado">Conselho</span>' : ""}</td>
       <td>${a.ativo ? '<span class="tag tag-aprovado">Ativo</span>' : '<span class="tag tag-reprovado">Inativo</span>'}</td>
       <td>
         <button class="btn btn-cinza toggle-ativo" data-id="${a.id}" data-ativo="${a.ativo}">${a.ativo ? "Desativar" : "Reativar"}</button>
@@ -875,11 +875,16 @@ async function carregarAlunos(){
       }
       const mensagens = {
         professor: `Tornar "${btn.dataset.nome}" professor? Ele passará a ver (somente leitura) o progresso, as notas e o parecer dos trabalhos de todos os alunos da associação "${btn.dataset.associacao}".`,
-        conselho: `Tornar "${btn.dataset.nome}" membro do conselho de mestres? Ele passará a poder enviar sugestões de tema de aula.`,
-        aluno: `Remover o papel especial de "${btn.dataset.nome}"? Ele volta a ser só aluno comum.`,
+        conselho: `Tornar "${btn.dataset.nome}" membro do conselho de mestres? Ele continua aluno e passa a poder enviar sugestões de tema de aula.`,
+        sem_conselho: `Remover "${btn.dataset.nome}" do conselho de mestres? Ele continua aluno normalmente.`,
+        aluno: `Remover o papel de professor de "${btn.dataset.nome}"? Ele volta a ser só aluno comum.`,
       };
       if(!confirm(mensagens[novoRole])) return;
-      const { error } = await sb.from("curso_perfis").update({ role: novoRole }).eq("id", btn.dataset.id);
+      // conselho é uma credencial a mais (o membro continua aluno); professor continua sendo um papel
+      const alteracao = novoRole === "conselho" ? { conselho: true, role: "aluno" }
+        : novoRole === "sem_conselho" ? { conselho: false }
+        : { role: novoRole };
+      const { error } = await sb.from("curso_perfis").update(alteracao).eq("id", btn.dataset.id);
       if(error){ alert("Erro ao alterar papel: " + error.message); return; }
       await carregarAlunos();
     });
@@ -917,12 +922,11 @@ function botoesPapel(a){
   if(a.role === "professor"){
     return `<button class="btn btn-cinza toggle-papel" ${attrs} data-novo-role="aluno">Remover professor</button>`;
   }
-  if(a.role === "conselho"){
-    return `<button class="btn btn-cinza toggle-papel" ${attrs} data-novo-role="aluno">Remover do conselho</button>`;
-  }
   return `
     <button class="btn btn-cinza toggle-papel" ${attrs} data-novo-role="professor">Tornar professor</button>
-    <button class="btn btn-cinza toggle-papel" ${attrs} data-novo-role="conselho">Tornar conselho</button>
+    ${a.conselho || a.role === "conselho"
+      ? `<button class="btn btn-cinza toggle-papel" ${attrs} data-novo-role="sem_conselho">Remover do conselho</button>`
+      : `<button class="btn btn-cinza toggle-papel" ${attrs} data-novo-role="conselho">Tornar conselho</button>`}
   `;
 }
 
