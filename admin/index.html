@@ -288,7 +288,7 @@
         <div class="grid-form">
           <div><label>Avaliação</label><select id="notaAvaliacaoSelect"></select></div>
           <div><label>Aluno</label><select id="notaAlunoSelect"></select></div>
-          <div><label>Nota</label><input id="notaValor" type="number" step="0.1" /></div>
+          <div><label>Nota</label><input id="notaValor" type="number" step="0.01" min="0" /></div>
           <div><label>Observações</label><input id="notaObs" /></div>
         </div>
         <button class="btn btn-verde" id="lancarNotaBtn">Salvar nota</button>
@@ -409,6 +409,23 @@
       <div id="listaMeusAlunos"></div>
     </section>
   </main>
+
+  <dialog id="corrigirDialog" style="border:none;border-radius:10px;padding:20px;max-width:480px;width:92%;box-shadow:0 8px 30px rgba(0,0,0,.3);">
+    <h3 style="margin-top:0;" id="corrigirTitulo">Corrigir trabalho</h3>
+    <p style="font-size:13px;color:#555;margin:-4px 0 10px;" id="corrigirSub"></p>
+    <label>Nota (0 a 10, até 2 casas — ex.: 8,75)</label>
+    <input id="corrigirNota" type="text" inputmode="decimal" placeholder="ex.: 8,75" />
+    <label style="margin-top:10px;">Feedback para o aluno (texto, opcional)</label>
+    <textarea id="corrigirFeedback" rows="4" style="width:100%;box-sizing:border-box;"></textarea>
+    <label style="margin-top:10px;">Parecer da FIKARJ em PDF (opcional, até 5 MB)</label>
+    <input id="corrigirPdf" type="file" accept="application/pdf,.pdf" />
+    <p style="font-size:12px;color:#555;margin:4px 0 0;" id="corrigirPdfAtual"></p>
+    <div id="corrigirMsg" class="msg"></div>
+    <div class="linha-acoes" style="margin-top:12px;justify-content:flex-end;">
+      <button class="btn btn-cinza" id="corrigirCancelar" type="button">Cancelar</button>
+      <button class="btn btn-verde" id="corrigirSalvar" type="button">Salvar</button>
+    </div>
+  </dialog>
 </div>
 
 <script>
@@ -647,7 +664,7 @@ async function carregarMeusAlunos(){
     const [{ data: progresso }, { data: notas }, { data: submissoes }] = await Promise.all([
       sb.from("curso_progresso").select("aula_id, assistida").eq("aluno_id", aluno.id).eq("assistida", true),
       sb.from("curso_notas").select("avaliacao_id, nota").eq("aluno_id", aluno.id),
-      sb.from("curso_submissoes").select("tarefa_id, status, nota, feedback").eq("aluno_id", aluno.id),
+      sb.from("curso_submissoes").select("tarefa_id, status, nota, feedback, parecer_pdf_path").eq("aluno_id", aluno.id),
     ]);
     const assistidasObrig = (progresso || []).filter(p => idsAulasObrig.has(p.aula_id)).length;
 
@@ -669,8 +686,8 @@ async function carregarMeusAlunos(){
       return `<tr>
         <td>${escapeHtml(t.titulo)}</td>
         <td><span class="tag ${tagClasse}">${escapeHtml(status)}</span></td>
-        <td>${s?.nota != null ? s.nota : "—"}</td>
-        <td>${s?.feedback ? escapeHtml(s.feedback) : "—"}</td>
+        <td>${s?.nota != null ? fmtNota(s.nota) : "—"}</td>
+        <td>${s?.feedback ? escapeHtml(s.feedback) : "—"}${s?.parecer_pdf_path ? `<div><a href="#" class="verParecer" data-path="${escapeHtml(s.parecer_pdf_path)}">📄 Parecer (PDF)</a></div>` : ""}</td>
       </tr>`;
     }).join("");
 
@@ -1355,13 +1372,14 @@ async function carregarSubmissoes(){
       <td>${escapeHtml(s.curso_tarefas?.titulo || "")}</td>
       <td>${envio}</td>
       <td><span class="tag tag-${s.status}">${s.status}</span></td>
-      <td>${s.nota ?? "-"}</td>
-      <td>${escapeHtml(s.feedback || "")}</td>
+      <td>${fmtNota(s.nota)}</td>
+      <td>${escapeHtml(s.feedback || "")}${s.parecer_pdf_path ? `<div><a href="#" class="verParecer" data-path="${escapeHtml(s.parecer_pdf_path)}">📄 Parecer (PDF)</a></div>` : ""}</td>
       <td>
         <div class="linha-acoes">
           <button class="btn btn-verde corrigir" data-id="${s.id}" data-status="aprovado">Aprovar</button>
           <button class="btn btn-vermelho corrigir" data-id="${s.id}" data-status="reprovado">Reprovar</button>
           <button class="btn btn-cinza corrigir" data-id="${s.id}" data-status="revisar">Pedir revisão</button>
+          <button class="btn btn-azul corrigir" data-id="${s.id}" data-status="">Nota / parecer</button>
         </div>
       </td>
     `;
@@ -1379,17 +1397,69 @@ async function carregarSubmissoes(){
   });
 
   document.querySelectorAll(".corrigir").forEach(btn => {
-    btn.addEventListener("click", async () => {
-      const nota = prompt("Nota (opcional, pode deixar em branco):");
-      const feedback = prompt("Feedback para o aluno (opcional):");
-      const payload = { status: btn.dataset.status, avaliado_em: new Date().toISOString() };
-      if(nota) payload.nota = parseFloat(nota);
-      if(feedback) payload.feedback = feedback;
-      await sb.from("curso_submissoes").update(payload).eq("id", btn.dataset.id);
-      await carregarSubmissoes();
+    btn.addEventListener("click", () => {
+      const s = (data || []).find(x => x.id === btn.dataset.id);
+      if(s) abrirCorrecao(s, btn.dataset.status);
     });
   });
 }
+
+// Abre o PDF do parecer (vale para qualquer tela que tenha o link .verParecer)
+document.addEventListener("click", async (ev) => {
+  const a = ev.target.closest && ev.target.closest(".verParecer");
+  if(!a) return;
+  ev.preventDefault();
+  const { data } = await sb.storage.from("curso-trabalhos").createSignedUrl(a.dataset.path, 300);
+  if(data?.signedUrl) window.open(data.signedUrl, "_blank");
+  else alert("Não foi possível abrir o PDF do parecer.");
+});
+
+// Janela de correção: nota, feedback e PDF do parecer
+let correcaoAtual = null;
+function abrirCorrecao(s, status){
+  correcaoAtual = { s, status };
+  document.getElementById("corrigirTitulo").textContent = status === "aprovado" ? "Aprovar trabalho" : status === "reprovado" ? "Reprovar trabalho" : status === "revisar" ? "Pedir revisão" : "Nota e parecer";
+  document.getElementById("corrigirSub").textContent = (s.curso_perfis?.nome_completo || "") + " — " + (s.curso_tarefas?.titulo || "");
+  document.getElementById("corrigirNota").value = s.nota != null ? fmtNota(s.nota) : "";
+  document.getElementById("corrigirFeedback").value = s.feedback || "";
+  document.getElementById("corrigirPdf").value = "";
+  document.getElementById("corrigirPdfAtual").textContent = s.parecer_pdf_path ? "Já existe um parecer em PDF. Enviar outro arquivo substitui o anterior." : "";
+  document.getElementById("corrigirMsg").textContent = "";
+  document.getElementById("corrigirDialog").showModal();
+}
+document.getElementById("corrigirCancelar").addEventListener("click", () => document.getElementById("corrigirDialog").close());
+document.getElementById("corrigirSalvar").addEventListener("click", async () => {
+  const msgEl = document.getElementById("corrigirMsg");
+  const erro = (t) => { msgEl.textContent = t; msgEl.className = "msg erro"; };
+  if(!correcaoAtual) return;
+  const { s, status } = correcaoAtual;
+  const nota = parseNotaBr(document.getElementById("corrigirNota").value);
+  if(Number.isNaN(nota)){ erro("Nota inválida. Use um número de 0 a 10 com até 2 casas, ex.: 8,75."); return; }
+  const feedback = document.getElementById("corrigirFeedback").value.trim();
+  const pdf = document.getElementById("corrigirPdf").files[0];
+  if(pdf){
+    if(pdf.type !== "application/pdf" && !/\.pdf$/i.test(pdf.name)){ erro("O parecer precisa ser um arquivo PDF."); return; }
+    if(pdf.size > 5 * 1024 * 1024){ erro("O PDF tem mais de 5 MB. Reduza o arquivo e tente de novo."); return; }
+  }
+  const btn = document.getElementById("corrigirSalvar");
+  btn.disabled = true; msgEl.textContent = "Salvando..."; msgEl.className = "msg";
+  try{
+    const payload = { nota, feedback: feedback || null, avaliado_em: new Date().toISOString() };
+    if(status) payload.status = status;
+    if(pdf){
+      const caminho = `${s.aluno_id}/parecer-${s.tarefa_id}-${Date.now()}.pdf`;
+      const { error: upErr } = await sb.storage.from("curso-trabalhos").upload(caminho, pdf, { contentType: "application/pdf" });
+      if(upErr){ erro("Erro ao enviar o PDF: " + upErr.message); return; }
+      payload.parecer_pdf_path = caminho;
+    }
+    const { error } = await sb.from("curso_submissoes").update(payload).eq("id", s.id);
+    if(error){ erro("Erro ao salvar: " + error.message); return; }
+    if(pdf && s.parecer_pdf_path){ await sb.storage.from("curso-trabalhos").remove([s.parecer_pdf_path]); }
+    document.getElementById("corrigirDialog").close();
+    await carregarSubmissoes();
+  }catch(e){ erro("Erro: " + e.message); }
+  finally{ btn.disabled = false; }
+});
 
 // ---------- PROGRESSO ----------
 async function carregarProgresso(){
@@ -1407,6 +1477,20 @@ async function carregarProgresso(){
     tr.innerHTML = `<td>${escapeHtml(aluno.nome_completo)}</td><td>${count || 0}</td><td>${totalAulas || 0}</td><td>${statusHtml}</td>`;
     tbody.appendChild(tr);
   }
+}
+
+// ---------- NOTA COM 2 CASAS ----------
+function parseNotaBr(txt){
+  const t = String(txt ?? "").trim().replace(/\s/g, "").replace(",", ".");
+  if(t === "") return null;
+  if(!/^\d+(\.\d{1,2})?$/.test(t)) return NaN;
+  const v = parseFloat(t);
+  return v > 10 ? NaN : v;
+}
+function fmtNota(n){
+  if(n === null || n === undefined || n === "") return "-";
+  const v = Number(n);
+  return isNaN(v) ? String(n) : v.toFixed(2).replace(".", ",");
 }
 
 // ---------- UTIL ----------

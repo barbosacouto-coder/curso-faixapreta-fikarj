@@ -334,7 +334,7 @@ async function carregarAlunosProfessor(){
     const [{ data: progresso }, { data: notas }, { data: submissoes }] = await Promise.all([
       sb.from("curso_progresso").select("aula_id, assistida").eq("aluno_id", aluno.id).eq("assistida", true),
       sb.from("curso_notas").select("avaliacao_id, nota").eq("aluno_id", aluno.id),
-      sb.from("curso_submissoes").select("tarefa_id, status, nota, feedback").eq("aluno_id", aluno.id),
+      sb.from("curso_submissoes").select("tarefa_id, status, nota, feedback, parecer_pdf_path").eq("aluno_id", aluno.id),
     ]);
     const assistidasObrig = (progresso || []).filter(p => idsAulasObrig.has(p.aula_id)).length;
 
@@ -356,8 +356,8 @@ async function carregarAlunosProfessor(){
       return `<tr>
         <td>${escapeHtml(t.titulo)}</td>
         <td><span class="tag ${tagClasse}">${escapeHtml(status)}</span></td>
-        <td>${s?.nota != null ? s.nota : "—"}</td>
-        <td>${s?.feedback ? escapeHtml(s.feedback) : "—"}</td>
+        <td>${s?.nota != null ? fmtNota(s.nota) : "—"}</td>
+        <td>${s?.feedback ? escapeHtml(s.feedback) : "—"}${s?.parecer_pdf_path ? `<div><a href="#" class="verParecer" data-path="${escapeHtml(s.parecer_pdf_path)}">📄 Parecer (PDF)</a></div>` : ""}</td>
       </tr>`;
     }).join("");
 
@@ -623,8 +623,9 @@ async function carregarTarefas(){
     if(envio){
       statusHtml = `
         <p>Status: <span class="tag tag-${envio.status}">${envio.status}</span></p>
-        ${envio.nota != null ? `<p>Nota: <strong>${envio.nota}</strong></p>` : ""}
+        ${envio.nota != null ? `<p>Nota: <strong>${fmtNota(envio.nota)}</strong></p>` : ""}
         ${envio.feedback ? `<p>Feedback do instrutor: ${escapeHtml(envio.feedback)}</p>` : ""}
+        ${envio.parecer_pdf_path ? `<p><a href="#" class="verParecer" data-path="${escapeHtml(envio.parecer_pdf_path)}">📄 Parecer da FIKARJ (PDF)</a></p>` : ""}
       `;
     }
 
@@ -930,6 +931,22 @@ function gerarCertificadoPdf(cert){
 }
 
 // ---------- UTIL ----------
+// Nota sempre com 2 casas e vírgula (ex.: 8,75)
+function fmtNota(n){
+  if(n === null || n === undefined || n === "") return "-";
+  const v = Number(n);
+  return isNaN(v) ? String(n) : v.toFixed(2).replace(".", ",");
+}
+// Abre o PDF do parecer da FIKARJ (aluno vê o próprio; professor vê os da associação)
+document.addEventListener("click", async (ev) => {
+  const a = ev.target.closest && ev.target.closest(".verParecer");
+  if(!a) return;
+  ev.preventDefault();
+  const { data } = await sb.storage.from("curso-trabalhos").createSignedUrl(a.dataset.path, 300);
+  if(data?.signedUrl) window.open(data.signedUrl, "_blank");
+  else alert("Não foi possível abrir o PDF do parecer.");
+});
+
 function escapeHtml(str){
   if(str === null || str === undefined) return "";
   return String(str).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
