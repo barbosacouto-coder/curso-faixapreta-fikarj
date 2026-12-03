@@ -892,7 +892,7 @@ async function carregarProgresso(){
         if(historico.some(item => item.nota == null || Number(item.nota) < Number(item.notaMinima))){
           throw new Error("Histórico incompleto");
         }
-        gerarCertificadoPdf(cert, historico);
+        await gerarCertificadoPdf(cert, historico);
       } catch {
         certEl.textContent = "Não foi possível gerar o PDF com o histórico completo. Tente novamente.";
         certEl.style.color = "#777";
@@ -913,57 +913,77 @@ async function carregarProgresso(){
   }
 }
 
-function gerarCertificadoPdf(cert, historico){
+async function gerarCertificadoPdf(cert, historico){
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-  const nome = document.getElementById("nomeAluno").textContent.replace("Olá, ", "");
+  const nome = document.getElementById("nomeAluno").textContent.replace(/^Olá, /, "").trim();
+  const logo = new Image();
+  logo.src = "../materiais/apostila-historia/assets/logos/fikarj.webp";
+  await logo.decode();
+  const canvas = document.createElement("canvas");
+  const escala = Math.min(1, 420 / Math.max(logo.naturalWidth, logo.naturalHeight));
+  canvas.width = Math.round(logo.naturalWidth * escala);
+  canvas.height = Math.round(logo.naturalHeight * escala);
+  canvas.getContext("2d").drawImage(logo, 0, 0, canvas.width, canvas.height);
+  const imagem = canvas.toDataURL("image/png");
+  const alturaLogo = 28;
+  const larguraLogo = Math.min(56, alturaLogo * logo.naturalWidth / logo.naturalHeight);
+  const alturaAjustada = larguraLogo * logo.naturalHeight / logo.naturalWidth;
 
-  doc.setFillColor(26,26,26);
-  doc.rect(0, 0, 297, 12, "F");
-  doc.setFillColor(0,175,239);
-  doc.rect(0, 12, 297, 3, "F");
-
+  const moldura = () => {
+    doc.setFillColor(249, 248, 244);
+    doc.rect(0, 0, 297, 210, "F");
+    doc.setDrawColor(31, 42, 52);
+    doc.setLineWidth(0.6);
+    doc.rect(8, 8, 281, 194);
+    doc.setDrawColor(158, 127, 69);
+    doc.setLineWidth(0.22);
+    doc.rect(10, 10, 277, 190);
+  };
+  const centro = { align: "center" };
+  const dataEmissao = cert.emitido_em
+    ? new Date(cert.emitido_em).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })
+    : "";
+  doc.setProperties({ title: "Diploma de conclusão — " + nome, author: "FIKARJ" });
+  moldura();
+  doc.addImage(imagem, "PNG", 148.5 - larguraLogo / 2, 15 + (alturaLogo - alturaAjustada) / 2, larguraLogo, alturaAjustada);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(26);
-  doc.setTextColor(26,26,26);
-  doc.text("Certificado de Conclusão", 148.5, 50, { align: "center" });
-
+  doc.setFontSize(10);
+  doc.setTextColor(31, 42, 52);
+  doc.text("FEDERAÇÃO INTERESTILOS DE KARATE DO RIO DE JANEIRO", 148.5, 50, centro);
+  doc.setFont("times", "bold");
+  doc.setFontSize(32);
+  doc.text("Diploma de Conclusão", 148.5, 73, centro);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(14);
-  doc.text("Curso de Formação de Faixas Pretas — FIKARJ", 148.5, 62, { align: "center" });
+  doc.setFontSize(13);
+  doc.text("Curso de Formação de Faixas Pretas", 148.5, 84, centro);
+  doc.setFontSize(11);
+  doc.text("A FIKARJ confere este diploma a", 148.5, 100, centro);
 
-  doc.setFontSize(12);
-  doc.text("Certificamos que", 148.5, 85, { align: "center" });
+  doc.setFont("times", "bold");
+  doc.setFontSize(25);
+  const linhasNome = doc.splitTextToSize(nome, 245);
+  doc.text(linhasNome, 148.5, 113, centro);
+  const deslocamento = (linhasNome.length - 1) * 10;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(11);
+  doc.text("pela conclusão do Curso de Formação de Faixas Pretas, com aprovação nas avaliações.", 148.5, 128 + deslocamento, centro);
 
+  doc.setFontSize(10);
+  doc.text("Emitido em " + dataEmissao, 148.5, 145 + deslocamento, centro);
+  doc.setDrawColor(158, 127, 69);
+  doc.line(96, 169, 201, 169);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
-  doc.setTextColor(0,175,239);
-  doc.text(nome, 148.5, 98, { align: "center" });
-
+  doc.text("Roosevelt Couto Barbosa de Souza", 148.5, 175, centro);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(12);
-  doc.setTextColor(26,26,26);
-  doc.text("concluiu com êxito todos os requisitos do Curso de Formação de Faixas Pretas", 148.5, 112, { align: "center" });
-  doc.text("da Federação Interestilos de Karate do Rio de Janeiro (FIKARJ).", 148.5, 119, { align: "center" });
-
-  const dataEmissao = cert.emitido_em ? new Date(cert.emitido_em).toLocaleDateString("pt-BR") : "";
-  doc.setFontSize(10);
-  doc.setTextColor(100,100,100);
-  doc.text("Emitido em " + dataEmissao, 148.5, 140, { align: "center" });
-  doc.text("Código de verificação: " + (cert.codigo_verificacao || ""), 148.5, 147, { align: "center" });
-
-  doc.setDrawColor(0,175,239);
-  doc.line(100, 175, 197, 175);
-  doc.setFontSize(10);
-  doc.text("Roosevelt Couto Barbosa de Souza — Presidente da FIKARJ", 148.5, 182, { align: "center" });
+  doc.text("Presidente da FIKARJ", 148.5, 181, centro);
+  doc.setFontSize(9);
+  doc.text("Código de verificação " + (cert.codigo_verificacao || ""), 148.5, 192, centro);
 
   let y;
   const iniciarHistorico = () => {
     doc.addPage();
-    doc.setFillColor(26,26,26);
-    doc.rect(0, 0, 297, 12, "F");
-    doc.setFillColor(0,175,239);
-    doc.rect(0, 12, 297, 3, "F");
+    moldura();
     doc.setFont("helvetica", "bold");
     doc.setTextColor(26,26,26);
     doc.setFontSize(20);
@@ -999,7 +1019,7 @@ function gerarCertificadoPdf(cert, historico){
     y += altura;
   }
 
-  doc.save("Certificado - " + nome + ".pdf");
+  doc.save("Diploma FIKARJ - " + nome + ".pdf");
 }
 
 // ---------- UTIL ----------
