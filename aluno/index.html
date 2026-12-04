@@ -102,6 +102,11 @@
       <button data-tab="conselho" id="tabConselhoBtn" style="display:none;">Sugerir Tema</button>
     </nav>
 
+    <div id="avisoAvaliacoes" class="card" hidden>
+      <p id="avisoAvaliacoesTexto" role="status"></p>
+      <button type="button" id="abrirAvaliacoes" class="btn btn-azul">Ver em Minhas Tarefas</button>
+    </div>
+
     <!-- PROFESSOR (somente leitura, só aparece para quem tem o papel de professor) -->
     <section class="painel" id="tab-professor">
       <p style="font-size:13px;color:#555;margin:-4px 0 14px;">Progresso, notas e parecer dos trabalhos dos alunos da sua associação. Consulta somente leitura — a correção continua sendo feita pelo admin.</p>
@@ -274,6 +279,10 @@ document.querySelectorAll("nav.tabs button").forEach(btn => {
     btn.classList.add("ativo");
     document.getElementById("tab-" + btn.dataset.tab).classList.add("ativo");
   });
+});
+
+document.getElementById("abrirAvaliacoes").addEventListener("click", () => {
+  document.getElementById("tabTarefasBtn").click();
 });
 
 // ---------- PRESIDENTE DE ASSOCIAÇÃO: aba extra "Meus Alunos" (acesso duplo) ----------
@@ -450,8 +459,9 @@ document.getElementById("enviarSugestaoBtn").addEventListener("click", async () 
 });
 
 async function carregarTudo(){
-  await carregarAulas();
+  if(location.hash === "#tarefas") document.getElementById("tabTarefasBtn").click();
   await carregarTarefas();
+  await carregarAulas();
   await carregarAvaliacoesDisponiveis();
   await carregarNotas();
   await carregarProgresso();
@@ -609,6 +619,14 @@ async function carregarTarefas(){
 
   const container = document.getElementById("listaTarefasAluno");
   container.innerHTML = "";
+  const avaliadas = (tarefas || []).filter(t => {
+    const envio = porTarefa[t.id];
+    return envio && (envio.parecer_pdf_path || envio.feedback || envio.nota != null);
+  });
+  document.getElementById("avisoAvaliacoes").hidden = avaliadas.length === 0;
+  document.getElementById("avisoAvaliacoesTexto").textContent = avaliadas.length === 1
+    ? "Sua avaliação foi concluída. Consulte o resultado e o parecer em Minhas Tarefas."
+    : `Você tem ${avaliadas.length} trabalhos avaliados. Consulte os resultados em Minhas Tarefas.`;
   if(error || !tarefas || !tarefas.length){
     container.innerHTML = '<div class="card">Nenhuma tarefa publicada ainda.</div>';
     return;
