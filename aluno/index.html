@@ -885,7 +885,8 @@ async function carregarProgresso(){
     return;
   }
 
-  if(cert.status === "concluido" && cert.aulas_pendentes === 0 && cert.tarefas_pendentes === 0 && cert.avaliacoes_pendentes === 0){
+  // tarefas_pendentes não entra aqui: marcar o aluno em exame depois da conclusão não pode retirar o certificado já emitido
+  if(cert.status === "concluido" && cert.aulas_pendentes === 0 && cert.avaliacoes_pendentes === 0){
     certEl.textContent = "🏅 Parabéns! Você concluiu todos os requisitos do curso.";
     certEl.style.color = "#009C37";
     const btn = document.createElement("button");
