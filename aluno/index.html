@@ -994,10 +994,11 @@ async function gerarCertificadoPdf(cert, historico){
   doc.text("A FIKARJ confere este diploma a", 148.5, 100, centro);
 
   doc.setFont("times", "bold");
-  doc.setFontSize(25);
-  const linhasNome = doc.splitTextToSize(nome, 245);
-  doc.text(linhasNome, 148.5, 113, centro);
-  const deslocamento = (linhasNome.length - 1) * 10;
+  let tamNome = 25;
+  doc.setFontSize(tamNome);
+  while(tamNome > 12 && doc.getTextWidth(nome) > 245){ tamNome -= 1; doc.setFontSize(tamNome); }
+  doc.text(nome, 148.5, 113, centro);
+  const deslocamento = 0; // o nome diminui de tamanho para caber em 1 linha (diploma sempre em 2 páginas)
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
   doc.text(doc.splitTextToSize("completou o Curso de Formação de Faixas Pretas da FIKARJ com aproveitamento, mostrando no tatame e fora dele o verdadeiro espírito do Budô. Por dedicação, respeito e perseverança, honrou os princípios e valores do Dojokun.", 200), 148.5, 127 + deslocamento, centro);
@@ -1040,20 +1041,35 @@ async function gerarCertificadoPdf(cert, historico){
     y = 110;
   };
   iniciarHistorico();
+  // Histórico sempre na 2ª página: reduz a fonte (até 55%) até caber todas as linhas e a média
+  const medir = (k) => {
+    let total = 9;
+    doc.setFontSize(10 * k);
+    for(const item of historico){
+      doc.setFont("helvetica", "bold");
+      const d = doc.splitTextToSize(item.disciplina, 197);
+      doc.setFont("helvetica", "normal");
+      const av = item.avaliacao ? doc.splitTextToSize(item.avaliacao, 210) : [];
+      total += (d.length + av.length) * 4 * k + 2.5 * k;
+    }
+    return total;
+  };
+  let k = 1;
+  while(k > 0.55 && medir(k) > 176 - y) k = Math.round((k - 0.05) * 100) / 100;
+  doc.setFontSize(10 * k);
   for(const item of historico){
     doc.setFont("helvetica", "bold");
     const disciplina = doc.splitTextToSize(item.disciplina, 197);
     doc.setFont("helvetica", "normal");
     const avaliacao = item.avaliacao ? doc.splitTextToSize(item.avaliacao, 210) : [];
-    const altura = (disciplina.length + avaliacao.length) * 4 + 2.5;
-    if(y + altura > 182) iniciarHistorico();
+    const altura = (disciplina.length + avaliacao.length) * 4 * k + 2.5 * k;
     doc.setFont("helvetica", "bold");
-    doc.text(disciplina, 40, y);
+    doc.text(disciplina, 40, y, { lineHeightFactor: 1.15 });
     doc.text(fmtNota(item.nota), 256, y, { align: "right" });
     doc.setFont("helvetica", "normal");
-    if(avaliacao.length) doc.text(avaliacao, 26, y + disciplina.length * 4);
+    if(avaliacao.length) doc.text(avaliacao, 26, y + disciplina.length * 4 * k);
     doc.setDrawColor(220,225,230);
-    doc.line(36, y + altura - 2, 261, y + altura - 2);
+    doc.line(36, y + altura - 2 * k, 261, y + altura - 2 * k);
     y += altura;
   }
 
@@ -1061,7 +1077,6 @@ async function gerarCertificadoPdf(cert, historico){
   const notasValidas = historico.map(i => Number(i.nota)).filter(n => !isNaN(n));
   if(notasValidas.length){
     const media = notasValidas.reduce((a, b) => a + b, 0) / notasValidas.length;
-    if(y + 9 > 184) iniciarHistorico();
     doc.setFillColor(240,244,247);
     doc.rect(36, y - 2, 225, 9, "F");
     doc.setFont("helvetica", "bold");
