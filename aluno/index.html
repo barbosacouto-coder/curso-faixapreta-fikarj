@@ -316,7 +316,7 @@ async function carregarAlunosProfessor(){
 
   const { data: alunos, error: errAlunos } = await sb
     .from("curso_perfis")
-    .select("id, nome_completo, faixa, associacao")
+    .select("id, nome_completo, faixa, associacao, em_exame")
     .eq("role", "aluno")
     .neq("id", alunoId)
     .order("nome_completo");
@@ -332,7 +332,7 @@ async function carregarAlunosProfessor(){
 
   const [{ data: avaliacoes }, { data: tarefas }, { data: aulasObrigatorias }] = await Promise.all([
     sb.from("curso_avaliacoes").select("id, titulo, nota_minima_aprovacao").eq("publicado", true),
-    sb.from("curso_tarefas").select("id, titulo").eq("publicado", true),
+    sb.from("curso_tarefas").select("id, titulo, so_exame").eq("publicado", true),
     sb.from("curso_aulas").select("id").eq("publicado", true).eq("obrigatoria", true),
   ]);
   const totalAulasObrig = (aulasObrigatorias || []).length;
@@ -358,7 +358,7 @@ async function carregarAlunosProfessor(){
 
     const submissaoPorTarefa = {};
     (submissoes || []).forEach(s => { submissaoPorTarefa[s.tarefa_id] = s; });
-    const linhasTarefas = (tarefas || []).map(t => {
+    const linhasTarefas = (tarefas || []).filter(t => !t.so_exame || aluno.em_exame || submissaoPorTarefa[t.id]).map(t => {
       const s = submissaoPorTarefa[t.id];
       const status = s?.status || "não enviado";
       const tagClasse = status === "aprovado" ? "tag-aprovado" : status === "reprovado" ? "tag-reprovado" : status === "revisar" ? "tag-revisar" : "tag-pendente";
@@ -610,10 +610,14 @@ function criarPlayerYT(aula){
 
 // ---------- TAREFAS ----------
 async function carregarTarefas(){
-  const { data: tarefas, error } = await sb.from("curso_tarefas").select("*, curso_modulos(titulo)").order("criado_em");
+  const { data: todasTarefas, error } = await sb.from("curso_tarefas").select("*, curso_modulos(titulo)").order("criado_em");
   const { data: minhasSubmissoes } = await sb.from("curso_submissoes").select("*").eq("aluno_id", alunoId);
   const porTarefa = {};
   (minhasSubmissoes || []).forEach(s => { porTarefa[s.tarefa_id] = s; });
+  const { data: meuPerfilExame } = await sb.from("curso_perfis").select("em_exame").eq("id", alunoId).maybeSingle();
+  const emExame = !!meuPerfilExame?.em_exame;
+  // tarefa "só exame" some para quem não está em exame, a menos que já tenha enviado
+  const tarefas = (todasTarefas || []).filter(t => !t.so_exame || emExame || porTarefa[t.id]);
   const { data: minhasMarcas } = await sb.from("curso_tarefa_marcas").select("tarefa_id, feita").eq("aluno_id", alunoId);
   const feitas = new Set((minhasMarcas || []).filter(m => m.feita).map(m => m.tarefa_id));
 
