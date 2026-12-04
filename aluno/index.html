@@ -1000,19 +1000,23 @@ async function gerarCertificadoPdf(cert, historico){
   const deslocamento = (linhasNome.length - 1) * 10;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
-  doc.text("pela conclusão do Curso de Formação de Faixas Pretas, com aprovação nas avaliações.", 148.5, 128 + deslocamento, centro);
+  doc.text(doc.splitTextToSize("completou o Curso de Formação de Faixas Pretas da FIKARJ com aproveitamento, mostrando no tatame e fora dele o verdadeiro espírito do Budô. Por dedicação, respeito e perseverança, honrou os princípios e valores do Dojokun.", 200), 148.5, 127 + deslocamento, centro);
 
   doc.setFontSize(10);
-  doc.text("Emitido em " + dataEmissao, 148.5, 145 + deslocamento, centro);
+  doc.text("Emitido em " + dataEmissao, 148.5, 140 + deslocamento, centro);
   doc.setDrawColor(158, 127, 69);
-  doc.addImage(assinatura, "PNG", 148.5 - 11.9, 148.5, 23.8, 20, undefined, "FAST");
-  doc.line(96, 169, 201, 169);
+  doc.addImage(assinatura, "PNG", 148.5 - 9.5, 141.5, 19, 16, undefined, "FAST");
+  doc.line(96, 158, 201, 158);
   doc.setFont("helvetica", "bold");
-  doc.text("Roosevelt Couto Barbosa de Souza", 148.5, 175, centro);
+  doc.text("Dr. h.c. Roosevelt Couto Barbosa de Souza", 148.5, 163, centro);
   doc.setFont("helvetica", "normal");
-  doc.text("Presidente da FIKARJ", 148.5, 181, centro);
   doc.setFontSize(9);
-  doc.text("Código de verificação " + (cert.codigo_verificacao || ""), 148.5, 192, centro);
+  doc.text("Presidente da FIKARJ · Faixa preta, 7º Dan Goju-Ryu", 148.5, 167.5, centro);
+  doc.text("Doctor Honoris Causa in Martial Arts", 148.5, 171.5, centro);
+  doc.text("Erich Fromm University · Flórida, EUA", 148.5, 175.5, centro);
+  doc.text("Registro FIKARJ 00001 · CNKB 01815", 148.5, 179.5, centro);
+  doc.setFontSize(8);
+  doc.text("Código de verificação " + (cert.codigo_verificacao || ""), 148.5, 183.5, centro);
 
   let y;
   const iniciarHistorico = () => {
