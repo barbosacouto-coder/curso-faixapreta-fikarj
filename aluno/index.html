@@ -651,7 +651,10 @@ async function carregarTarefas(){
       `;
     }
 
-    const podeReenviar = !envio || envio.status === "pendente" || envio.status === "revisar";
+    // Nota abaixo de 6 e reprovado: até 2 reenvios extras
+    const reenviosRestantes = envio && envio.status === "reprovado" && envio.nota != null && Number(envio.nota) < 6
+      ? Math.max(0, 2 - (envio.reenvios_extras || 0)) : 0;
+    const podeReenviar = !envio || envio.status === "pendente" || envio.status === "revisar" || reenviosRestantes > 0;
 
     card.innerHTML = `
       <h3>${escapeHtml(t.titulo)}${t.curso_modulos?.titulo ? ` <small style="font-weight:normal;color:#777;">(${escapeHtml(t.curso_modulos.titulo)})</small>` : ""}</h3>
@@ -662,6 +665,7 @@ async function carregarTarefas(){
         Tarefa executada
       </label>
       ${statusHtml}
+      ${reenviosRestantes > 0 ? `<p style="font-size:13px;color:#BC002D;">Sua nota ficou abaixo de 6: você pode reenviar esta tarefa mais ${reenviosRestantes} ${reenviosRestantes === 1 ? "vez" : "vezes"}.</p>` : ""}
       ${podeReenviar ? `
         <div class="campo">
           ${t.tipo_entrega === "documento"
@@ -669,7 +673,7 @@ async function carregarTarefas(){
             : `<label>Link do vídeo (YouTube/Drive)</label><input type="text" class="linkInput" data-tarefa="${t.id}" placeholder="https://..." />`
           }
         </div>
-        <button class="btn btn-azul enviarTarefa" data-tarefa="${t.id}" data-tipo="${t.tipo_entrega}">${envio ? "Reenviar" : "Enviar"}</button>
+        <button class="btn btn-azul enviarTarefa" data-tarefa="${t.id}" data-tipo="${t.tipo_entrega}" data-extra="${reenviosRestantes > 0 ? "1" : "0"}">${envio ? "Reenviar" : "Enviar"}</button>
         <div class="msg envioMsg" data-tarefa-msg="${t.id}"></div>
       ` : ""}
     `;
@@ -714,7 +718,9 @@ async function carregarTarefas(){
           payload.link_url = link;
         }
 
-        const { error: subErr } = await sb.from("curso_submissoes").upsert(payload, { onConflict: "tarefa_id,aluno_id" });
+        const { error: subErr } = btn.dataset.extra === "1"
+          ? await sb.rpc("curso_reenviar_tarefa", { p_tarefa: tarefaId, p_tipo: payload.tipo_envio, p_arquivo_path: payload.arquivo_path || null, p_link_url: payload.link_url || null })
+          : await sb.from("curso_submissoes").upsert(payload, { onConflict: "tarefa_id,aluno_id" });
         if(subErr){ msgEl.textContent = "Erro ao enviar: " + subErr.message; msgEl.className = "msg envioMsg erro"; return; }
 
         msgEl.textContent = "Enviado com sucesso!"; msgEl.className = "msg envioMsg ok";
@@ -730,13 +736,18 @@ async function carregarTarefas(){
 async function carregarAvaliacoesDisponiveis(){
   const divEl = document.getElementById("listaAvaliacoesDisponiveis");
   const { data: avaliacoes, error: avErro } = await sb.from("curso_avaliacoes").select("id, titulo, descricao, link_url, no_site");
-  const { data: notasFeitas } = await sb.from("curso_notas").select("avaliacao_id").eq("aluno_id", alunoId);
-  const { data: tentativas } = await sb.from("curso_tentativas").select("avaliacao_id").eq("aluno_id", alunoId);
-  const idsComNota = new Set((notasFeitas || []).map(n => n.avaliacao_id));
-  const qtdTent = {};
-  (tentativas || []).forEach(t => { qtdTent[t.avaliacao_id] = (qtdTent[t.avaliacao_id] || 0) + 1; });
-  // avaliação no site: continua disponível até usar as 2 tentativas que contam
-  const pendentes = (avaliacoes || []).filter(a => a.no_site ? (qtdTent[a.id] || 0) < 2 : !idsComNota.has(a.id));
+  const { data: notasFeitas } = await sb.from("curso_notas").select("avaliacao_id, nota").eq("aluno_id", alunoId);
+  const { data: tentativas } = await sb.from("curso_tentativas").select("avaliacao_id, contada").eq("aluno_id", alunoId);
+  const notaVigente = {};
+  (notasFeitas || []).forEach(n => { notaVigente[n.avaliacao_id] = Number(n.nota); });
+  const qtdTent = {}; // só as tentativas que contam
+  (tentativas || []).forEach(t => { if(t.contada) qtdTent[t.avaliacao_id] = (qtdTent[t.avaliacao_id] || 0) + 1; });
+  // 2 tentativas que contam; se a nota vigente for menor que 6, mais 2 (total de 4)
+  const abaixo6 = id => notaVigente[id] !== undefined && notaVigente[id] < 6;
+  const limite = id => abaixo6(id) ? 4 : 2;
+  const pendentes = (avaliacoes || []).filter(a => a.no_site
+    ? (qtdTent[a.id] || 0) < limite(a.id)
+    : (notaVigente[a.id] === undefined || (abaixo6(a.id) && (qtdTent[a.id] || 0) < 4)));
   if(avErro || !pendentes.length){
     divEl.innerHTML = '<p style="color:#999;">Nenhuma avaliação disponível no momento.</p>';
     return;
@@ -745,7 +756,7 @@ async function carregarAvaliacoesDisponiveis(){
     let acao;
     if(a.no_site){
       const n = (qtdTent[a.id] || 0) + 1;
-      acao = `<button class="btn btn-verde abrirAvaliacao" data-id="${a.id}">Fazer avaliação (tentativa ${n} de 2)</button>`;
+      acao = `<button class="btn btn-verde abrirAvaliacao" data-id="${a.id}">Fazer avaliação (tentativa ${n} de ${limite(a.id)})</button>`;
     } else if(a.link_url){
       acao = `<a href="${escapeHtml(a.link_url)}" target="_blank" rel="noopener">Ir para a avaliação</a>`;
     } else {
@@ -812,7 +823,7 @@ async function abrirAvaliacaoNoSite(avaliacaoId, botao){
     const r = data[0];
     area.innerHTML = `<div style="margin-top:12px;padding:12px;border-radius:8px;background:var(--cinza-claro);">
       <strong>Você acertou ${r.acertos} de ${r.total} questões — nota ${r.nota}.</strong><br>
-      ${r.contada ? `Sua nota vigente nesta avaliação é <strong>${r.nota_vigente}</strong>.` : "Esta tentativa não conta para a nota (só as 2 primeiras contam)."}
+      ${r.contada ? `Sua nota vigente nesta avaliação é <strong>${r.nota_vigente}</strong>.` : "Esta tentativa não conta para a nota (limite de tentativas atingido)."}
     </div>`;
     await carregarNotas();
     setTimeout(carregarAvaliacoesDisponiveis, 4000);
