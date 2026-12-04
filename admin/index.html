@@ -210,10 +210,20 @@
       </div>
 
       <div class="card">
+        <h3>Exame de faixa (TCC obrigatório)</h3>
+        <p style="font-size:13px;color:#555;">Só quem está marcado "em exame de faixa" é obrigado a entregar o TCC e a ter essa tarefa para receber o certificado. A marca fica até você desmarcar. Marque o aluno <strong>antes</strong> de ele concluir o resto do curso: certificado já emitido não é retirado.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button class="btn btn-azul" id="marcarKyuExameBtn">Marcar todos os 1º Kyu em exame</button>
+        </div>
+        <div id="exameResumo" class="msg"></div>
+        <div id="exameLoteMsg" class="msg"></div>
+      </div>
+
+      <div class="card">
         <h3>Alunos cadastrados</h3>
         <p style="font-size:13px;color:#555;margin:-6px 0 10px;">O professor responsável de uma associação consegue, com o mesmo login de aluno, consultar (somente leitura) o progresso, as notas e o parecer dos trabalhos dos alunos da própria associação. Use "Tornar professor" para dar esse papel a um aluno.</p>
         <table>
-          <thead><tr><th>Nome</th><th>CPF</th><th>Faixa</th><th>Associação</th><th>Registro FIKARJ</th><th>CNKB</th><th>Papel</th><th>Status</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Nome</th><th>CPF</th><th>Faixa</th><th>Associação</th><th>Registro FIKARJ</th><th>CNKB</th><th>Papel</th><th>Status</th><th>Exame de faixa</th><th>Ações</th></tr></thead>
           <tbody id="listaAlunos"></tbody>
         </table>
       </div>
@@ -253,6 +263,13 @@
           </div>
           <div><label>Título</label><input id="novaTarefaTitulo" /></div>
           <div><label>Prazo (opcional)</label><input id="novaTarefaPrazo" type="date" /></div>
+          <div>
+            <label>Obrigatória só para quem está em exame?</label>
+            <select id="novaTarefaSoExame">
+              <option value="false">Não — vale para todos os alunos</option>
+              <option value="true">Sim — só para quem está em exame de faixa</option>
+            </select>
+          </div>
         </div>
         <div class="campo"><label>Instruções</label><textarea id="novaTarefaInstrucoes"></textarea></div>
         <button class="btn btn-azul" id="criarTarefaBtn">Criar tarefa</button>
@@ -637,7 +654,7 @@ async function carregarMeusAlunos(){
 
   const { data: alunos, error: errAlunos } = await sb
     .from("curso_perfis")
-    .select("id, nome_completo, faixa, associacao")
+    .select("id, nome_completo, faixa, associacao, em_exame")
     .eq("role", "aluno")
     .in("associacao", associacoesEscolhidas)
     .order("nome_completo");
@@ -653,7 +670,7 @@ async function carregarMeusAlunos(){
 
   const [{ data: avaliacoes }, { data: tarefas }, { data: aulasObrigatorias }] = await Promise.all([
     sb.from("curso_avaliacoes").select("id, titulo, nota_minima_aprovacao").eq("publicado", true),
-    sb.from("curso_tarefas").select("id, titulo").eq("publicado", true),
+    sb.from("curso_tarefas").select("id, titulo, so_exame").eq("publicado", true),
     sb.from("curso_aulas").select("id").eq("publicado", true).eq("obrigatoria", true),
   ]);
   const totalAulasObrig = (aulasObrigatorias || []).length;
@@ -679,7 +696,7 @@ async function carregarMeusAlunos(){
 
     const submissaoPorTarefa = {};
     (submissoes || []).forEach(s => { submissaoPorTarefa[s.tarefa_id] = s; });
-    const linhasTarefas = (tarefas || []).map(t => {
+    const linhasTarefas = (tarefas || []).filter(t => !t.so_exame || aluno.em_exame || submissaoPorTarefa[t.id]).map(t => {
       const s = submissaoPorTarefa[t.id];
       const status = s?.status || "não enviado";
       const tagClasse = status === "aprovado" ? "tag-aprovado" : status === "reprovado" ? "tag-reprovado" : status === "revisar" ? "tag-revisar" : "tag-pendente";
@@ -869,8 +886,10 @@ async function carregarAlunos(){
       <td>${escapeHtml(a.cnkb || "")}</td>
       <td>${a.role === "professor" ? '<span class="tag tag-aprovado">Professor</span>' : "Aluno"}${a.conselho || a.role === "conselho" ? ' <span class="tag tag-aprovado">Conselho</span>' : ""}</td>
       <td>${a.ativo ? '<span class="tag tag-aprovado">Ativo</span>' : '<span class="tag tag-reprovado">Inativo</span>'}</td>
+      <td>${a.em_exame ? '<span class="tag tag-revisar">Em exame</span>' : "—"}</td>
       <td>
         <button class="btn btn-cinza toggle-ativo" data-id="${a.id}" data-ativo="${a.ativo}">${a.ativo ? "Desativar" : "Reativar"}</button>
+        <button class="btn btn-cinza toggle-exame" data-id="${a.id}" data-em="${a.em_exame ? "true" : "false"}">${a.em_exame ? "Desmarcar exame" : "Marcar exame"}</button>
         ${botoesPapel(a)}
       </td>
     `;
@@ -880,6 +899,14 @@ async function carregarAlunos(){
     btn.addEventListener("click", async () => {
       const novoStatus = btn.dataset.ativo !== "true";
       await sb.from("curso_perfis").update({ ativo: novoStatus }).eq("id", btn.dataset.id);
+      await carregarAlunos();
+    });
+  });
+  document.querySelectorAll(".toggle-exame").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const novo = btn.dataset.em !== "true";
+      const { data, error } = await sb.from("curso_perfis").update({ em_exame: novo }).eq("id", btn.dataset.id).select("id");
+      if(error || !data || !data.length){ alert("Não foi possível alterar a marca de exame." + (error ? " " + error.message : "")); return; }
       await carregarAlunos();
     });
   });
@@ -908,6 +935,8 @@ async function carregarAlunos(){
   });
   preencherSelect(document.getElementById("notaAlunoSelect"), alunosCache, "id", "nome_completo");
   preencherFaixasLote();
+  const resumoExame = document.getElementById("exameResumo");
+  if(resumoExame) resumoExame.textContent = `${alunosCache.filter(a => a.em_exame).length} aluno(s) marcado(s) em exame de faixa (obrigados a entregar o TCC).`;
   if(typeof prepararEnvioAdmin === "function") prepararEnvioAdmin();
 }
 
@@ -986,6 +1015,21 @@ async function ativarEmLote(ativo, faixa){
   await carregarAlunos();
   msgEl.textContent = txt; msgEl.className = cls;
 }
+async function marcarKyuEmExame(){
+  const msgEl = document.getElementById("exameLoteMsg");
+  const alvo = alunosCache.filter(a => a.role === "aluno" && /^MARROM 1º KYU/i.test(a.faixa || "") && !a.em_exame);
+  if(!alvo.length){ msgEl.textContent = "Nada a fazer: todos os 1º Kyu já estão marcados em exame."; msgEl.className = "msg"; return; }
+  if(!(await confirmarNaPagina(msgEl, `Marcar ${alvo.length} aluno(s) 1º Kyu em exame de faixa? Eles passam a ser obrigados a entregar o TCC.`))) return;
+  msgEl.textContent = "Aguarde…"; msgEl.className = "msg";
+  const { data, error } = await sb.from("curso_perfis").update({ em_exame: true }).eq("role", "aluno").in("id", alvo.map(a => a.id)).select("id");
+  if(error){ msgEl.textContent = "Erro: " + error.message; msgEl.className = "msg erro"; return; }
+  const feitos = (data || []).length;
+  const ok = feitos === alvo.length;
+  const txt = ok ? `${feitos} aluno(s) marcado(s) em exame.` : `Atenção: só ${feitos} de ${alvo.length} aluno(s) foram marcados. Recarregue a página e tente de novo.`;
+  await carregarAlunos();
+  msgEl.textContent = txt; msgEl.className = ok ? "msg ok" : "msg erro";
+}
+document.getElementById("marcarKyuExameBtn").addEventListener("click", marcarKyuEmExame);
 document.getElementById("ativarTodosBtn").addEventListener("click", () => ativarEmLote(true, null));
 document.getElementById("desativarTodosBtn").addEventListener("click", () => ativarEmLote(false, null));
 document.getElementById("ativarFaixaBtn").addEventListener("click", () => ativarEmLote(true, document.getElementById("loteFaixaSelect").value));
@@ -1231,9 +1275,10 @@ document.getElementById("criarTarefaBtn").addEventListener("click", async () => 
   const titulo = document.getElementById("novaTarefaTitulo").value.trim();
   const prazo = document.getElementById("novaTarefaPrazo").value || null;
   const instrucoes = document.getElementById("novaTarefaInstrucoes").value.trim();
+  const so_exame = document.getElementById("novaTarefaSoExame").value === "true";
   const msgEl = document.getElementById("criarTarefaMsg");
   if(!titulo || !modulo_id){ msgEl.textContent = "Escolha o módulo e dê um título."; msgEl.className = "msg erro"; return; }
-  const { error } = await sb.from("curso_tarefas").insert({ modulo_id, tipo_entrega, titulo, prazo, instrucoes });
+  const { error } = await sb.from("curso_tarefas").insert({ modulo_id, tipo_entrega, titulo, prazo, instrucoes, so_exame });
   if(error){ msgEl.textContent = "Erro: " + error.message; msgEl.className = "msg erro"; return; }
   msgEl.textContent = "Tarefa criada!"; msgEl.className = "msg ok";
   document.getElementById("novaTarefaTitulo").value = "";
@@ -1248,7 +1293,7 @@ async function carregarTarefas(){
   tbody.innerHTML = "";
   (data || []).forEach(t => {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td>${escapeHtml(t.titulo)}</td><td>${escapeHtml(t.curso_modulos?.titulo || "")}</td><td>${t.tipo_entrega === "documento" ? "Documento/imagem" : "Link de vídeo"}</td><td>${t.prazo || "-"}</td><td>${botaoPublicacao("curso_tarefas", t)}</td>`;
+    tr.innerHTML = `<td>${escapeHtml(t.titulo)}${t.so_exame ? ' <span class="tag tag-revisar">Só exame</span>' : ""}</td><td>${escapeHtml(t.curso_modulos?.titulo || "")}</td><td>${t.tipo_entrega === "documento" ? "Documento/imagem" : "Link de vídeo"}</td><td>${t.prazo || "-"}</td><td>${botaoPublicacao("curso_tarefas", t)}</td>`;
     tbody.appendChild(tr);
   });
   ligarBotoesPublicacao(tbody, carregarTarefas);
