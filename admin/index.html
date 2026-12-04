@@ -1380,9 +1380,21 @@ async function carregarSubmissoes(){
           <button class="btn btn-vermelho corrigir" data-id="${s.id}" data-status="reprovado">Reprovar</button>
           <button class="btn btn-cinza corrigir" data-id="${s.id}" data-status="revisar">Pedir revisão</button>
           <button class="btn btn-azul corrigir" data-id="${s.id}" data-status="">Nota / parecer</button>
+          ${s.parecer_pdf_path || s.feedback || s.nota != null ? `<button type="button" class="btn btn-cinza copiarAvisoParecer">Copiar aviso ao aluno</button>` : ""}
         </div>
       </td>
     `;
+    const aviso = tr.querySelector(".copiarAvisoParecer");
+    aviso?.addEventListener("click", async () => {
+      const destino = new URL("../aluno/#tarefas", location.href).href;
+      const mensagem = "A avaliação do seu trabalho no Curso de Formação de Faixas Pretas da FIKARJ foi concluída. Entre na Área do Aluno e consulte o resultado em Minhas Tarefas: " + destino;
+      try {
+        await navigator.clipboard.writeText(mensagem);
+        aviso.textContent = "Aviso copiado";
+      } catch {
+        window.prompt("Copie o aviso para enviar ao aluno:", mensagem);
+      }
+    });
     tbody.appendChild(tr);
   });
 
