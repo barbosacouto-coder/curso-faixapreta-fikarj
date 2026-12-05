@@ -792,10 +792,13 @@ async function carregarNotasAuto(){
 
   // Histórico das recuperações (uma falha aqui não derruba o resto)
   try {
-    const { data: rec } = await sb.from("curso_recuperacao_tentativas").select("*, curso_perfis(nome_completo), curso_recuperacoes(titulo)").order("enviado_em", { ascending: false }).limit(200);
+    const { data: rec, error: recErr } = await sb.from("curso_recuperacao_tentativas").select("*, curso_perfis(nome_completo), curso_recuperacoes(titulo)").order("enviado_em", { ascending: false }).limit(200);
     const tr2 = document.getElementById("listaRecuperacoes");
     tr2.innerHTML = "";
-    if(!rec || !rec.length){
+    if(recErr){
+      console.error("Falha ao carregar recuperações", recErr);
+      tr2.innerHTML = '<tr><td colspan="6" style="color:#b00020;">Não foi possível carregar as recuperações.</td></tr>';
+    } else if(!rec || !rec.length){
       tr2.innerHTML = '<tr><td colspan="6" style="color:#999;">Nenhuma recuperação feita ainda.</td></tr>';
     }
     (rec || []).forEach(r => {
