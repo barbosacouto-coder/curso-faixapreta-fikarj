@@ -176,6 +176,47 @@ begin
                      or res.melhor_nota is distinct from 5.20 or res.tentativas_restantes is distinct from 1 then
     v_f := v_f || E'\nFALHA D envio parcial: ' || row_to_json(res)::text; end if;
 
+  -- ---------- histórico próprio: curso_minhas_recuperacoes() ----------
+  -- A: exatamente as 2 tentativas dele, em ordem, ligadas à avaliação original
+  perform set_config('request.jwt.claim.sub', a::text, true);
+  select count(*) into v_cnt from public.curso_minhas_recuperacoes();
+  v_n := v_n + 1; if v_cnt <> 2 then v_f := v_f || E'\nFALHA minhas A: ' || v_cnt || ' linhas (esperado 2)'; end if;
+  select count(*) into v_cnt from public.curso_minhas_recuperacoes() m
+   where m.recuperacao_id = v_rec and m.avaliacao_id = v_av and m.titulo is not null;
+  v_n := v_n + 1; if v_cnt <> 2 then v_f := v_f || E'\nFALHA minhas A: recuperacao_id/avaliacao_id/titulo incorretos (' || v_cnt || ')'; end if;
+  select string_agg(m.numero || ':' || m.acertos || ':' || m.nota, ' | ' order by m.enviado_em, m.numero)
+    into v_txt from public.curso_minhas_recuperacoes() m;
+  v_n := v_n + 1; if v_txt is distinct from '1:25:10.00 | 2:0:0.00' then
+    v_f := v_f || E'\nFALHA minhas A conteúdo/ordem: ' || coalesce(v_txt, 'null'); end if;
+  select m.numero into v_cnt from public.curso_minhas_recuperacoes() m limit 1;   -- 1ª linha devolvida = menor número
+  v_n := v_n + 1; if v_cnt is distinct from 1 then v_f := v_f || E'\nFALHA minhas A ordenação: 1ª linha numero ' || coalesce(v_cnt::text, 'null'); end if;
+  -- D: só a tentativa dele (5,20), nunca as de A
+  perform set_config('request.jwt.claim.sub', d::text, true);
+  select count(*), min(m.nota) into v_cnt, v_num from public.curso_minhas_recuperacoes() m;
+  v_n := v_n + 1; if v_cnt <> 1 or v_num is distinct from 5.20 then
+    v_f := v_f || E'\nFALHA minhas D: ' || v_cnt || ' linhas, nota ' || coalesce(v_num::text, 'null'); end if;
+  -- B, C e usuário sem perfil: nenhuma linha
+  foreach v_txt in array array['B', 'C', 'X'] loop
+    perform set_config('request.jwt.claim.sub',
+      (case v_txt when 'B' then b when 'C' then c else x end)::text, true);
+    select count(*) into v_cnt from public.curso_minhas_recuperacoes();
+    v_n := v_n + 1; if v_cnt <> 0 then v_f := v_f || E'\nFALHA minhas ' || v_txt || ': ' || v_cnt || ' linhas (esperado 0)'; end if;
+  end loop;
+  -- nenhuma coluna chamada correta
+  select count(*) into v_cnt from pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname = 'curso_minhas_recuperacoes'
+     and 'correta' = any (coalesce(p.proargnames, '{}'));
+  v_n := v_n + 1; if v_cnt <> 0 then v_f := v_f || E'\nFALHA curso_minhas_recuperacoes expõe "correta"'; end if;
+  -- permissões e configuração
+  v_n := v_n + 1; if has_function_privilege('anon', 'public.curso_minhas_recuperacoes()', 'execute') then
+    v_f := v_f || E'\nFALHA anon pode executar curso_minhas_recuperacoes'; end if;
+  v_n := v_n + 1; if not has_function_privilege('authenticated', 'public.curso_minhas_recuperacoes()', 'execute') then
+    v_f := v_f || E'\nFALHA authenticated não pode executar curso_minhas_recuperacoes'; end if;
+  select count(*) into v_cnt from pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname = 'curso_minhas_recuperacoes'
+     and p.prosecdef and p.proconfig @> array['search_path=public'];
+  v_n := v_n + 1; if v_cnt <> 1 then v_f := v_f || E'\nFALHA curso_minhas_recuperacoes sem security definer/search_path'; end if;
+
   -- ---------- permissões ----------
   v_n := v_n + 1; if has_function_privilege('authenticated', 'public.curso_recuperacao_checar(uuid,uuid)', 'execute') then
     v_f := v_f || E'\nFALHA authenticated pode executar curso_recuperacao_checar'; end if;

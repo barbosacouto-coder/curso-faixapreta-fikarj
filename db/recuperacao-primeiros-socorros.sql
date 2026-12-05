@@ -204,3 +204,29 @@ begin
 end $function$;
 revoke all on function public.curso_enviar_recuperacao(uuid, int[]) from public, anon;
 grant execute on function public.curso_enviar_recuperacao(uuid, int[]) to authenticated;
+
+-- ============================================================================
+-- Histórico do próprio aluno (migração "curso_minhas_recuperacoes")
+-- O aluno não lê curso_recuperacoes (só admin) e as tentativas não têm avaliacao_id;
+-- esta função devolve só as tentativas DELE, já ligadas à avaliação original, para o
+-- painel mostrar o histórico ao lado da nota. Nunca devolve o gabarito.
+-- ============================================================================
+create or replace function public.curso_minhas_recuperacoes()
+ returns table(recuperacao_id uuid, avaliacao_id uuid, titulo text, numero int,
+               acertos int, nota numeric, enviado_em timestamptz)
+ language plpgsql
+ stable
+ security definer
+ set search_path = public
+as $$
+begin
+  return query
+    select r.id, r.avaliacao_id, r.titulo, t.numero, t.acertos, t.nota, t.enviado_em
+      from public.curso_recuperacao_tentativas t
+      join public.curso_recuperacoes r on r.id = t.recuperacao_id
+     where t.aluno_id = auth.uid()
+     order by t.enviado_em, t.numero;
+end;
+$$;
+revoke all on function public.curso_minhas_recuperacoes() from public, anon;
+grant execute on function public.curso_minhas_recuperacoes() to authenticated;
