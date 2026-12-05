@@ -153,6 +153,10 @@
       <div class="card">
         <h3>Avaliações disponíveis</h3>
         <div id="listaAvaliacoesDisponiveis"><p style="color:#999;">Nenhuma avaliação disponível no momento.</p></div>
+        <div id="blocoRecuperacoes" hidden>
+          <h4 style="margin:16px 0 4px;">Recuperações disponíveis</h4>
+          <div id="listaRecuperacoes"></div>
+        </div>
       </div>
       <div class="card">
         <h3>Minhas avaliações</h3>
@@ -463,6 +467,7 @@ async function carregarTudo(){
   await carregarTarefas();
   await carregarAulas();
   await carregarAvaliacoesDisponiveis();
+  await carregarRecuperacoes();
   await carregarNotas();
   await carregarProgresso();
 }
@@ -830,9 +835,97 @@ async function abrirAvaliacaoNoSite(avaliacaoId, botao){
   });
 }
 
+// ---------- RECUPERAÇÃO ----------
+async function carregarRecuperacoes(){
+  const bloco = document.getElementById("blocoRecuperacoes");
+  const divEl = document.getElementById("listaRecuperacoes");
+  const { data, error } = await sb.rpc("curso_recuperacoes_disponiveis");
+  if(error || !data || !data.length){
+    bloco.hidden = true;
+    divEl.innerHTML = "";
+    return;
+  }
+  bloco.hidden = false;
+  divEl.innerHTML = data.map(r => `
+    <div style="border-top:1px solid #eee;padding:10px 0;">
+      <strong>${escapeHtml(r.titulo)}</strong>
+      <p style="font-size:13px;color:#555;margin:4px 0;">Sua nota na avaliação original foi ${escapeHtml(String(r.nota_original))}. Você pode refazer a prova para tentar melhorar; a nota original não é alterada.</p>
+      <button class="btn btn-verde abrirRecuperacao" data-id="${r.recuperacao_id}">Fazer Recuperação (tentativa ${r.tentativa_atual} de ${r.max_tentativas})</button>
+      <div class="avaliacaoArea" id="area-rec-${r.recuperacao_id}"></div>
+    </div>`).join("");
+  divEl.querySelectorAll(".abrirRecuperacao").forEach(btn => {
+    btn.addEventListener("click", () => abrirRecuperacao(btn.dataset.id, btn));
+  });
+}
+
+async function abrirRecuperacao(recuperacaoId, botao){
+  const area = document.getElementById("area-rec-" + recuperacaoId);
+  botao.disabled = true;
+  area.innerHTML = '<p style="color:#999;">Carregando questões...</p>';
+  const { data: questoes, error } = await sb.rpc("curso_recuperacao_questoes", { p_recuperacao: recuperacaoId });
+  if(error || !questoes || !questoes.length){
+    area.innerHTML = '<p class="msg erro">Não foi possível carregar a recuperação. ' + escapeHtml(error ? error.message : "") + '</p>';
+    botao.disabled = false;
+    return;
+  }
+  const letras = ["A","B","C","D"];
+  area.innerHTML = `
+    <form class="formRecuperacao" style="margin-top:12px;">
+      ${questoes.map(q => `
+        <fieldset style="border:1px solid var(--cinza-borda);border-radius:8px;margin:10px 0;padding:10px 12px;">
+          <legend style="font-weight:600;font-size:14px;padding:0 4px;">${q.ordem}. ${escapeHtml(q.enunciado)}</legend>
+          ${q.opcoes.map((op, i) => `
+            <label style="display:block;padding:5px 0;font-size:14px;cursor:pointer;">
+              <input type="radio" name="rq${q.ordem}" value="${i}"> ${letras[i]}) ${escapeHtml(op)}
+            </label>`).join("")}
+        </fieldset>`).join("")}
+      <button type="submit" class="btn btn-verde">Enviar respostas</button>
+      <div class="msg envioRec"></div>
+    </form>`;
+  const form = area.querySelector("form");
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const msg = form.querySelector(".envioRec");
+    const respostas = [];
+    for(const q of questoes){
+      const marcada = form.querySelector(`input[name="rq${q.ordem}"]:checked`);
+      if(!marcada){ msg.textContent = `Falta responder a questão ${q.ordem}.`; msg.className = "msg envioRec erro"; return; }
+      respostas[q.ordem - 1] = parseInt(marcada.value, 10);
+    }
+    if(!confirm("Enviar as respostas da recuperação? Esta tentativa será registrada.")) return;
+    const enviar = form.querySelector("button[type=submit]");
+    enviar.disabled = true; enviar.className = "btn btn-desabilitado";
+    msg.textContent = "Corrigindo..."; msg.className = "msg envioRec";
+    const { data, error: envErro } = await sb.rpc("curso_enviar_recuperacao", { p_recuperacao: recuperacaoId, p_respostas: respostas });
+    if(envErro || !data || !data.length){
+      msg.textContent = envErro ? envErro.message : "Erro ao enviar: sem resposta";
+      msg.className = "msg envioRec erro";
+      enviar.disabled = false; enviar.className = "btn btn-verde";
+      return;
+    }
+    const r = data[0];
+    const sobra = r.tentativas_restantes > 0
+      ? `Você ainda tem ${r.tentativas_restantes} tentativa(s).`
+      : "Você usou todas as tentativas da recuperação.";
+    area.innerHTML = `<div style="margin-top:12px;padding:12px;border-radius:8px;background:var(--cinza-claro);">
+      <strong>Você acertou ${r.acertos} de ${r.total} — nota ${r.nota}.</strong><br>
+      Sua melhor nota na recuperação é <strong>${r.melhor_nota}</strong>. ${sobra}
+    </div>`;
+    botao.hidden = true;
+    await carregarNotas();
+    if(r.tentativas_restantes > 0) setTimeout(carregarRecuperacoes, 4000);
+  });
+}
+
 async function carregarNotas(){
   const { data: avs, error } = await sb.from("curso_avaliacoes").select("id, titulo, nota_minima_aprovacao, curso_modulos(titulo, ordem)").eq("publicado", true);
   const { data: notas } = await sb.from("curso_notas").select("avaliacao_id, nota, observacoes").eq("aluno_id", alunoId);
+  const { data: recTent } = await sb.rpc("curso_minhas_recuperacoes");
+  const recPorAv = {}; // avaliacao_id -> { melhor, qtd }
+  (recTent || []).forEach(t => {
+    const x = recPorAv[t.avaliacao_id] || (recPorAv[t.avaliacao_id] = { melhor: 0, qtd: 0 });
+    x.qtd++; x.melhor = Math.max(x.melhor, Number(t.nota));
+  });
   const tbody = document.getElementById("listaNotasAluno");
   const resumo = document.getElementById("resumoAvaliacoes");
   tbody.innerHTML = "";
@@ -857,6 +950,8 @@ async function carregarNotas(){
         ? '<span class="tag tag-aprovado">Feita — aprovado</span>'
         : '<span class="tag tag-reprovado">Feita — abaixo do mínimo</span>';
     }
+    const rec = recPorAv[av.id];
+    if(rec) obs += (obs ? " — " : "") + `Recuperação: melhor nota ${rec.melhor} (${rec.qtd} tentativa(s))`;
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${escapeHtml(av.titulo)}${av.curso_modulos?.titulo ? ` <small style="color:#777;">(${escapeHtml(av.curso_modulos.titulo)})</small>` : ""}</td>
