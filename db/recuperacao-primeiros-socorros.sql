@@ -12,6 +12,7 @@ create table if not exists public.curso_recuperacoes (
   ativa boolean not null default false
 );
 alter table public.curso_recuperacoes enable row level security;
+drop policy if exists curso_recuperacoes_admin on public.curso_recuperacoes;
 create policy curso_recuperacoes_admin on public.curso_recuperacoes for all
   using (public.curso_is_admin()) with check (public.curso_is_admin());
 
@@ -25,6 +26,7 @@ create table if not exists public.curso_recuperacao_questoes (
   unique (recuperacao_id, ordem)
 );
 alter table public.curso_recuperacao_questoes enable row level security;
+drop policy if exists curso_recuperacao_questoes_admin on public.curso_recuperacao_questoes;
 create policy curso_recuperacao_questoes_admin on public.curso_recuperacao_questoes for all
   using (public.curso_is_admin()) with check (public.curso_is_admin());
 
@@ -41,9 +43,17 @@ create table if not exists public.curso_recuperacao_tentativas (
   unique (recuperacao_id, aluno_id, numero)
 );
 alter table public.curso_recuperacao_tentativas enable row level security;
--- somente leitura: o próprio aluno, o admin e o professor do aluno
+-- somente leitura: o próprio aluno e o admin (professor não lê as respostas brutas)
+drop policy if exists curso_recuperacao_tentativas_select on public.curso_recuperacao_tentativas;
 create policy curso_recuperacao_tentativas_select on public.curso_recuperacao_tentativas for select
-  using (aluno_id = auth.uid() or public.curso_is_admin() or public.curso_is_professor_de(aluno_id));
+  using (aluno_id = auth.uid() or public.curso_is_admin());
+
+-- Escrita direta nas três tabelas bloqueada para anon/authenticated (só as funções
+-- security definer escrevem, rodando como dono). Leitura continua regida pela RLS.
+revoke all on public.curso_recuperacoes, public.curso_recuperacao_questoes,
+  public.curso_recuperacao_tentativas from anon;
+revoke insert, update, delete, truncate on public.curso_recuperacoes, public.curso_recuperacao_questoes,
+  public.curso_recuperacao_tentativas from authenticated;
 
 -- ============================================================================
 -- Funções de acesso e correção (migração "curso_recuperacao_funcoes")

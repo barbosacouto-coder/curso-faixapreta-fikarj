@@ -3,12 +3,14 @@
 -- raise exception 'RESULTADO: ...', o que desfaz a transação inteira: perfis de teste,
 -- usuários de teste, notas de teste, tentativas e a ativação da recuperação.
 -- Não contém gabarito: as respostas certas são lidas do próprio banco.
--- Perfis de teste: A nota 5,20 | B nota 7,00 | C sem nota | D nota 6,99 | E admin sem nota.
+-- Perfis de teste: A nota 5,20 | B nota 7,00 | C sem nota | D nota 6,99 | E admin sem nota |
+-- P professor da mesma associação (de teste) de A.
 do $teste$
 declare
   v_rec uuid; v_av uuid;
   a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); c uuid := gen_random_uuid();
   d uuid := gen_random_uuid(); e uuid := gen_random_uuid(); x uuid := gen_random_uuid();
+  pr uuid := gen_random_uuid();
   v_gab int[]; v_errado int[]; v_parcial int[]; v_24 int[]; v_com4 int[]; v_comnull int[];
   v_n int := 0; v_f text := '';
   v_det text; v_cnt int; v_num numeric; v_txt text;
@@ -30,13 +32,15 @@ begin
 
   insert into auth.users (id, email, aud, role)
   select u, 'recup-teste-' || u || '@teste.invalid', 'authenticated', 'authenticated'
-    from unnest(array[a, b, c, d, e]) u;
-  insert into public.curso_perfis (id, nome_completo, role, ativo) values
-    (a, 'TESTE RECUPERACAO A', 'aluno', true),
-    (b, 'TESTE RECUPERACAO B', 'aluno', true),
-    (c, 'TESTE RECUPERACAO C', 'aluno', true),
-    (d, 'TESTE RECUPERACAO D', 'aluno', true),
-    (e, 'TESTE RECUPERACAO E', 'admin', true);
+    from unnest(array[a, b, c, d, e, pr]) u;
+  -- A e P na mesma associação de teste (P é professor de A)
+  insert into public.curso_perfis (id, nome_completo, role, ativo, associacao) values
+    (a, 'TESTE RECUPERACAO A', 'aluno', true, 'TESTE-RECUP-' || a),
+    (b, 'TESTE RECUPERACAO B', 'aluno', true, null),
+    (c, 'TESTE RECUPERACAO C', 'aluno', true, null),
+    (d, 'TESTE RECUPERACAO D', 'aluno', true, null),
+    (e, 'TESTE RECUPERACAO E', 'admin', true, null),
+    (pr, 'TESTE RECUPERACAO P', 'professor', true, 'TESTE-RECUP-' || a);
   insert into public.curso_notas (avaliacao_id, aluno_id, nota, observacoes) values
     (v_av, a, 5.20, 'teste'), (v_av, b, 7.00, 'teste'), (v_av, d, 6.99, 'teste');
   update public.curso_recuperacoes set ativa = true where id = v_rec;   -- só dentro desta transação
@@ -275,6 +279,45 @@ begin
     reset role;
   exception when others then v_cnt := -2; end;
   v_n := v_n + 1; if v_cnt <> 0 then v_f := v_f || E'\nFALHA disponiveis como authenticated: ' || v_cnt; end if;
+
+  -- professor da associação de A não lê as tentativas (respostas brutas) de A
+  perform set_config('request.jwt.claim.sub', pr::text, true);
+  v_n := v_n + 1; if not public.curso_is_professor_de(a) then
+    v_f := v_f || E'\nFALHA preparação: P não é professor de A'; end if;
+  v_cnt := -1;
+  begin
+    set local role authenticated;
+    select count(*) into v_cnt from public.curso_recuperacao_tentativas;
+    reset role;
+  exception when others then v_cnt := -2; end;
+  v_n := v_n + 1; if v_cnt <> 0 then v_f := v_f || E'\nFALHA professor lê tentativas: ' || v_cnt; end if;
+  select count(*) into v_cnt from pg_policies
+   where schemaname = 'public' and tablename = 'curso_recuperacao_tentativas' and qual ilike '%professor%';
+  v_n := v_n + 1; if v_cnt <> 0 then v_f := v_f || E'\nFALHA política de tentativas ainda cita professor'; end if;
+
+  -- privilégios de tabela: anon nada; authenticated só select (escrita só pelas funções)
+  foreach v_txt in array array['public.curso_recuperacoes', 'public.curso_recuperacao_questoes', 'public.curso_recuperacao_tentativas'] loop
+    v_n := v_n + 1; if has_table_privilege('anon', v_txt, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') then
+      v_f := v_f || E'\nFALHA anon tem privilégio em ' || v_txt; end if;
+    v_n := v_n + 1; if has_table_privilege('authenticated', v_txt, 'INSERT,UPDATE,DELETE,TRUNCATE') then
+      v_f := v_f || E'\nFALHA authenticated pode escrever em ' || v_txt; end if;
+    v_n := v_n + 1; if not has_table_privilege('authenticated', v_txt, 'SELECT') then
+      v_f := v_f || E'\nFALHA authenticated perdeu select (RLS) em ' || v_txt; end if;
+  end loop;
+
+  -- aluno D, logado como authenticated, ainda usa as funções security definer
+  perform set_config('request.jwt.claim.sub', d::text, true);
+  v_txt := null; v_cnt := -1; v_num := null;
+  begin
+    set local role authenticated;
+    select count(*) into v_cnt from public.curso_recuperacao_questoes(v_rec);
+    select r.numero || ':' || to_char(r.melhor_nota, 'FM990.00') into v_txt from public.curso_enviar_recuperacao(v_rec, v_errado) r;
+    select count(*) into v_num from public.curso_minhas_recuperacoes();
+    reset role;
+  exception when others then v_txt := 'erro: ' || sqlerrm; end;
+  v_n := v_n + 1; if v_cnt <> 25 or v_txt is distinct from '2:5.20' or v_num is distinct from 2 then
+    v_f := v_f || E'\nFALHA D como authenticated: questoes ' || v_cnt || ', envio ' || coalesce(v_txt, 'null')
+               || ', minhas ' || coalesce(v_num::text, 'null'); end if;
 
   -- ---------- fim: desfaz tudo ----------
   if v_f = '' then
