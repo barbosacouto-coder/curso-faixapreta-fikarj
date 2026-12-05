@@ -1,4 +1,4 @@
--- Teste das funções da recuperação de Primeiros Socorros — TUDO É DESFEITO NO FINAL.
+-- Teste das funções da recuperação (inclui a nota final: maior entre original e recuperação) de Primeiros Socorros — TUDO É DESFEITO NO FINAL.
 -- Rodar como um único comando (execute_sql / SQL Editor). O bloco termina SEMPRE com
 -- raise exception 'RESULTADO: ...', o que desfaz a transação inteira: perfis de teste,
 -- usuários de teste, notas de teste, tentativas e a ativação da recuperação.
@@ -102,6 +102,17 @@ begin
                      or res.nota is distinct from 10.00 or res.melhor_nota is distinct from 10.00
                      or res.tentativas_restantes is distinct from 1 then
     v_f := v_f || E'\nFALHA A 1º envio: ' || row_to_json(res)::text; end if;
+  -- nota final: recuperação 10,00 > original 5,20 → curso_notas passa a 10,00, original guardada
+  select n.nota, n.observacoes into v_num, v_txt from public.curso_notas n where n.avaliacao_id = v_av and n.aluno_id = a;
+  v_n := v_n + 1; if v_num is distinct from 10.00 or v_txt is distinct from 'Nota da recuperação (tentativa 1); nota original 5.20' then
+    v_f := v_f || E'\nFALHA A nota final após 1º envio: ' || coalesce(v_num::text, 'null') || ' / ' || coalesce(v_txt, 'null'); end if;
+  select t.nota_original into v_num from public.curso_recuperacao_tentativas t where t.aluno_id = a and t.numero = 1;
+  v_n := v_n + 1; if v_num is distinct from 5.20 then v_f := v_f || E'\nFALHA A nota_original 1ª: ' || coalesce(v_num::text, 'null'); end if;
+  -- com nota final 10,00 o aluno deixa de ser elegível
+  v_n := v_n + 1; if public.curso_recuperacao_checar(v_rec, a) is distinct from 'nota_suficiente' then
+    v_f := v_f || E'\nFALHA A ainda elegível com nota final 10,00'; end if;
+  -- para seguir testando a 2ª tentativa, volta a nota a 5,20 (como se a 1ª tivesse ficado abaixo de 7)
+  update public.curso_notas set nota = 5.20 where avaliacao_id = v_av and aluno_id = a;
   select * into res from public.curso_recuperacoes_disponiveis();
   v_n := v_n + 1; if res.tentativa_atual is distinct from 2 then v_f := v_f || E'\nFALHA A tentativa_atual após 1º envio: ' || coalesce(res.tentativa_atual::text, 'null'); end if;
 
@@ -135,10 +146,12 @@ begin
   select count(*) into v_cnt from public.curso_recuperacao_tentativas t where t.aluno_id = a;
   v_n := v_n + 1; if v_cnt <> 2 then v_f := v_f || E'\nFALHA A total de tentativas: ' || v_cnt; end if;
 
-  -- curso_notas nunca é escrita pelas funções
-  select n.nota, n.observacoes into v_num, v_txt from public.curso_notas n where n.avaliacao_id = v_av and n.aluno_id = a;
-  v_n := v_n + 1; if v_num is distinct from 5.20 or v_txt is distinct from 'teste' then
-    v_f := v_f || E'\nFALHA curso_notas de A mudou: ' || coalesce(v_num::text, 'null') || ' / ' || coalesce(v_txt, 'null'); end if;
+  -- 2ª tentativa com 0,00 não diminui a nota final; nota_original copiada da 1ª
+  select n.nota into v_num from public.curso_notas n where n.avaliacao_id = v_av and n.aluno_id = a;
+  v_n := v_n + 1; if v_num is distinct from 5.20 then
+    v_f := v_f || E'\nFALHA nota de A diminuiu: ' || coalesce(v_num::text, 'null'); end if;
+  select t.nota_original into v_num from public.curso_recuperacao_tentativas t where t.aluno_id = a and t.numero = 2;
+  v_n := v_n + 1; if v_num is distinct from 5.20 then v_f := v_f || E'\nFALHA A nota_original 2ª: ' || coalesce(v_num::text, 'null'); end if;
 
   -- ---------- B (7,00), C (sem nota), E (admin sem nota): recusados ----------
   foreach v_txt in array array['B:nota_suficiente', 'C:sem_nota', 'E:sem_nota'] loop
@@ -179,6 +192,10 @@ begin
   v_n := v_n + 1; if res.acertos is distinct from 13 or res.nota is distinct from 5.20 or res.numero is distinct from 1
                      or res.melhor_nota is distinct from 5.20 or res.tentativas_restantes is distinct from 1 then
     v_f := v_f || E'\nFALHA D envio parcial: ' || row_to_json(res)::text; end if;
+  -- recuperação 5,20 < original 6,99: nota final continua 6,99, observação intacta
+  select n.nota, n.observacoes into v_num, v_txt from public.curso_notas n where n.avaliacao_id = v_av and n.aluno_id = d;
+  v_n := v_n + 1; if v_num is distinct from 6.99 or v_txt is distinct from 'teste' then
+    v_f := v_f || E'\nFALHA D nota final mudou: ' || coalesce(v_num::text, 'null') || ' / ' || coalesce(v_txt, 'null'); end if;
 
   -- ---------- histórico próprio: curso_minhas_recuperacoes() ----------
   -- A: exatamente as 2 tentativas dele, em ordem, ligadas à avaliação original

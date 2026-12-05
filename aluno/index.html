@@ -912,7 +912,8 @@ async function abrirRecuperacao(recuperacaoId, botao){
       : "Você usou todas as tentativas da recuperação.";
     area.innerHTML = `<div style="margin-top:12px;padding:12px;border-radius:8px;background:var(--cinza-claro);">
       <strong>Você acertou ${r.acertos} de ${r.total} — nota ${fmtNota(r.nota)}.</strong><br>
-      Sua melhor nota na recuperação é <strong>${fmtNota(r.melhor_nota)}</strong>. ${sobra}
+      Sua melhor nota na recuperação é <strong>${fmtNota(r.melhor_nota)}</strong>. ${sobra}<br>
+      <small>A nota final da avaliação fica com a maior entre a sua nota original e a da recuperação (veja em "Minhas avaliações").</small>
     </div>`;
     if(r.tentativas_restantes > 0){
       // mantém o resultado na tela e só atualiza o botão para a próxima tentativa

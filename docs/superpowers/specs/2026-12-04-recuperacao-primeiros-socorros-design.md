@@ -50,3 +50,10 @@ automática e sem apagar a nota original.
 
 ## Fica para quem constrói
 Texto exato dos avisos, estilo visual dos blocos e formato das mensagens de recusa.
+
+## Atualização 05/12/2026 — nota final
+
+Decisão do presidente: a nota final da avaliação passa a ser a **maior** entre a nota
+original e a da recuperação, **sem teto**, aplicada **automaticamente** no envio. A nota
+nunca diminui. A nota original fica guardada em `curso_recuperacao_tentativas.nota_original`
+e na observação da nota. Com a nota final ≥ 7,0 o aluno deixa de ser elegível para nova tentativa.

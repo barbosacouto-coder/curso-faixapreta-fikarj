@@ -372,10 +372,10 @@
       <div class="card">
         <h3>Recuperações</h3>
         <p style="font-size:13px;color:#555;">
-          A nota original não muda; a composição da nota final está pendente de definição.
+          A nota final da avaliação passa a ser a maior entre a nota original e a da recuperação (atualizada na hora do envio). A nota original fica guardada na coluna "Nota original".
         </p>
         <table>
-          <thead><tr><th>Quando</th><th>Aluno</th><th>Recuperação</th><th>Tentativa</th><th>Acertos</th><th>Nota</th></tr></thead>
+          <thead><tr><th>Quando</th><th>Aluno</th><th>Recuperação</th><th>Tentativa</th><th>Acertos</th><th>Nota</th><th>Nota original</th></tr></thead>
           <tbody id="listaRecuperacoes"></tbody>
         </table>
       </div>
@@ -797,9 +797,9 @@ async function carregarNotasAuto(){
     tr2.innerHTML = "";
     if(recErr){
       console.error("Falha ao carregar recuperações", recErr);
-      tr2.innerHTML = '<tr><td colspan="6" style="color:#b00020;">Não foi possível carregar as recuperações.</td></tr>';
+      tr2.innerHTML = '<tr><td colspan="7" style="color:#b00020;">Não foi possível carregar as recuperações.</td></tr>';
     } else if(!rec || !rec.length){
-      tr2.innerHTML = '<tr><td colspan="6" style="color:#999;">Nenhuma recuperação feita ainda.</td></tr>';
+      tr2.innerHTML = '<tr><td colspan="7" style="color:#999;">Nenhuma recuperação feita ainda.</td></tr>';
     }
     (rec || []).forEach(r => {
       const tr = document.createElement("tr");
@@ -810,6 +810,7 @@ async function carregarNotasAuto(){
         <td>${escapeHtml(r.numero)}</td>
         <td>${escapeHtml(r.acertos)}</td>
         <td>${escapeHtml(r.nota)}</td>
+        <td>${r.nota_original != null ? escapeHtml(r.nota_original) : "—"}</td>
       `;
       tr2.appendChild(tr);
     });

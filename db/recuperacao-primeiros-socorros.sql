@@ -42,6 +42,8 @@ create table if not exists public.curso_recuperacao_tentativas (
   enviado_em timestamptz not null default now(),
   unique (recuperacao_id, aluno_id, numero)
 );
+-- nota que o aluno tinha antes da recuperação (guardada para o histórico)
+alter table public.curso_recuperacao_tentativas add column if not exists nota_original numeric;
 alter table public.curso_recuperacao_tentativas enable row level security;
 -- somente leitura: o próprio aluno e o admin (professor não lê as respostas brutas)
 drop policy if exists curso_recuperacao_tentativas_select on public.curso_recuperacao_tentativas;
@@ -164,6 +166,7 @@ declare
   v_num int;
   v_nota numeric;
   v_melhor numeric;
+  v_original numeric;
 begin
   if v_uid is null then
     raise exception '%', public.curso_recuperacao_motivo_texto('sem_acesso') using detail = 'sem_acesso';
@@ -204,11 +207,28 @@ begin
    where t.recuperacao_id = r.id and t.aluno_id = v_uid;
   v_nota := round(v_acertos * v_nota_max / r.pontos_totais, 2);
 
-  insert into public.curso_recuperacao_tentativas (recuperacao_id, aluno_id, numero, respostas, acertos, pontos, nota)
-  values (r.id, v_uid, v_num, to_jsonb(p_respostas), v_acertos, v_acertos, v_nota);
+  -- nota original = a de antes da 1ª tentativa (nas seguintes, copiada da 1ª)
+  select t.nota_original into v_original from public.curso_recuperacao_tentativas t
+   where t.recuperacao_id = r.id and t.aluno_id = v_uid and t.numero = 1;
+  if v_original is null then
+    select n.nota into v_original from public.curso_notas n
+     where n.avaliacao_id = r.avaliacao_id and n.aluno_id = v_uid;
+  end if;
+
+  insert into public.curso_recuperacao_tentativas (recuperacao_id, aluno_id, numero, respostas, acertos, pontos, nota, nota_original)
+  values (r.id, v_uid, v_num, to_jsonb(p_respostas), v_acertos, v_acertos, v_nota, v_original);
 
   select max(t.nota) into v_melhor from public.curso_recuperacao_tentativas t
    where t.recuperacao_id = r.id and t.aluno_id = v_uid;
+
+  -- nota final (decisão do presidente, 05/12/2026): a maior entre a original e a da
+  -- recuperação, sem teto, aplicada na hora do envio. Nunca diminui a nota.
+  update public.curso_notas n
+     set nota = v_nota,
+         observacoes = 'Nota da recuperação (tentativa ' || v_num || '); nota original '
+                       || to_char(v_original, 'FM990.00'),
+         lancado_em = now()
+   where n.avaliacao_id = r.avaliacao_id and n.aluno_id = v_uid and v_nota > n.nota;
 
   return query select v_acertos, v_total, v_num, v_nota, v_melhor, greatest(r.max_tentativas - v_num, 0);
 end $function$;
