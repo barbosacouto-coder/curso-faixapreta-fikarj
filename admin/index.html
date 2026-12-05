@@ -369,6 +369,16 @@
           <tbody id="listaTentativas"></tbody>
         </table>
       </div>
+      <div class="card">
+        <h3>Recuperações</h3>
+        <p style="font-size:13px;color:#555;">
+          A nota original não muda; a composição da nota final está pendente de definição.
+        </p>
+        <table>
+          <thead><tr><th>Quando</th><th>Aluno</th><th>Recuperação</th><th>Tentativa</th><th>Acertos</th><th>Nota</th></tr></thead>
+          <tbody id="listaRecuperacoes"></tbody>
+        </table>
+      </div>
     </section>
 
     <!-- SUGESTÕES DE TEMA (conselho de mestres) -->
@@ -779,6 +789,30 @@ async function carregarNotasAuto(){
     `;
     tt.appendChild(tr);
   });
+
+  // Histórico das recuperações (uma falha aqui não derruba o resto)
+  try {
+    const { data: rec } = await sb.from("curso_recuperacao_tentativas").select("*, curso_perfis(nome_completo), curso_recuperacoes(titulo)").order("enviado_em", { ascending: false }).limit(200);
+    const tr2 = document.getElementById("listaRecuperacoes");
+    tr2.innerHTML = "";
+    if(!rec || !rec.length){
+      tr2.innerHTML = '<tr><td colspan="6" style="color:#999;">Nenhuma recuperação feita ainda.</td></tr>';
+    }
+    (rec || []).forEach(r => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${escapeHtml(dataBr(r.enviado_em))}</td>
+        <td>${escapeHtml(r.curso_perfis?.nome_completo || "")}</td>
+        <td>${escapeHtml(r.curso_recuperacoes?.titulo || "")}</td>
+        <td>${escapeHtml(r.numero)}</td>
+        <td>${escapeHtml(r.acertos)}</td>
+        <td>${escapeHtml(r.nota)}</td>
+      `;
+      tr2.appendChild(tr);
+    });
+  } catch(e){
+    console.error("Falha ao carregar recuperações", e);
+  }
 }
 
 async function carregarTudo(){
