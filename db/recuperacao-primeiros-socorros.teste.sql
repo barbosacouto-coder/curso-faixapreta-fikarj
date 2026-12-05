@@ -1,0 +1,245 @@
+-- Teste das funções da recuperação de Primeiros Socorros — TUDO É DESFEITO NO FINAL.
+-- Rodar como um único comando (execute_sql / SQL Editor). O bloco termina SEMPRE com
+-- raise exception 'RESULTADO: ...', o que desfaz a transação inteira: perfis de teste,
+-- usuários de teste, notas de teste, tentativas e a ativação da recuperação.
+-- Não contém gabarito: as respostas certas são lidas do próprio banco.
+-- Perfis de teste: A nota 5,20 | B nota 7,00 | C sem nota | D nota 6,99 | E admin sem nota.
+do $teste$
+declare
+  v_rec uuid; v_av uuid;
+  a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); c uuid := gen_random_uuid();
+  d uuid := gen_random_uuid(); e uuid := gen_random_uuid(); x uuid := gen_random_uuid();
+  v_gab int[]; v_errado int[]; v_parcial int[]; v_24 int[]; v_com4 int[]; v_comnull int[];
+  v_n int := 0; v_f text := '';
+  v_det text; v_cnt int; v_num numeric; v_txt text;
+  res record;
+begin
+  -- ---------- preparação ----------
+  select count(*) into v_cnt from public.curso_recuperacoes;
+  if v_cnt <> 1 then raise exception 'RESULTADO: FALHA preparação — esperava 1 recuperação, há %', v_cnt; end if;
+  select r.id, r.avaliacao_id into v_rec, v_av from public.curso_recuperacoes r;
+
+  select array_agg(q.correta order by q.ordem) into v_gab
+    from public.curso_recuperacao_questoes q where q.recuperacao_id = v_rec;
+  select array_agg((g + 1) % 4) into v_errado from unnest(v_gab) g;               -- 0 acertos
+  select array_agg(case when i <= 13 then g else (g + 1) % 4 end order by i)       -- 13 acertos
+    into v_parcial from unnest(v_gab) with ordinality as t(g, i);
+  v_24 := v_gab[1:24];
+  v_com4 := v_gab; v_com4[5] := 4;
+  v_comnull := v_gab; v_comnull[7] := null;
+
+  insert into auth.users (id, email, aud, role)
+  select u, 'recup-teste-' || u || '@teste.invalid', 'authenticated', 'authenticated'
+    from unnest(array[a, b, c, d, e]) u;
+  insert into public.curso_perfis (id, nome_completo, role, ativo) values
+    (a, 'TESTE RECUPERACAO A', 'aluno', true),
+    (b, 'TESTE RECUPERACAO B', 'aluno', true),
+    (c, 'TESTE RECUPERACAO C', 'aluno', true),
+    (d, 'TESTE RECUPERACAO D', 'aluno', true),
+    (e, 'TESTE RECUPERACAO E', 'admin', true);
+  insert into public.curso_notas (avaliacao_id, aluno_id, nota, observacoes) values
+    (v_av, a, 5.20, 'teste'), (v_av, b, 7.00, 'teste'), (v_av, d, 6.99, 'teste');
+  update public.curso_recuperacoes set ativa = true where id = v_rec;   -- só dentro desta transação
+
+  -- ---------- A (5,20): disponível ----------
+  perform set_config('request.jwt.claim.sub', a::text, true);
+  select count(*) into v_cnt from public.curso_recuperacoes_disponiveis();
+  v_n := v_n + 1; if v_cnt <> 1 then v_f := v_f || E'\nFALHA A disponiveis: ' || v_cnt || ' linhas'; end if;
+  select * into res from public.curso_recuperacoes_disponiveis();
+  v_n := v_n + 1; if res.recuperacao_id is distinct from v_rec or res.nota_original is distinct from 5.20
+                     or res.tentativa_atual is distinct from 1 or res.max_tentativas is distinct from 2 then
+    v_f := v_f || E'\nFALHA A linha disponiveis: ' || row_to_json(res)::text; end if;
+
+  select count(*), count(*) filter (where q.enunciado is not null and jsonb_array_length(q.opcoes) = 4)
+    into v_cnt, v_num from public.curso_recuperacao_questoes(v_rec) q;
+  v_n := v_n + 1; if v_cnt <> 25 or v_num <> 25 then v_f := v_f || E'\nFALHA A questoes: ' || v_cnt || '/' || v_num; end if;
+  -- nenhuma função devolve a coluna correta
+  select count(*) into v_cnt from pg_proc p
+   where p.pronamespace = 'public'::regnamespace
+     and p.proname in ('curso_recuperacoes_disponiveis','curso_recuperacao_questoes','curso_enviar_recuperacao','curso_recuperacao_checar')
+     and 'correta' = any (coalesce(p.proargnames, '{}'));
+  v_n := v_n + 1; if v_cnt <> 0 then v_f := v_f || E'\nFALHA alguma função expõe "correta"'; end if;
+
+  -- envios inválidos não consomem tentativa
+  foreach v_txt in array array['24', 'com4', 'comnull', 'nulo'] loop
+    v_det := null;
+    begin
+      perform * from public.curso_enviar_recuperacao(v_rec,
+        case v_txt when '24' then v_24 when 'com4' then v_com4 when 'comnull' then v_comnull else null end);
+    exception when others then get stacked diagnostics v_det = pg_exception_detail;
+    end;
+    v_n := v_n + 1; if v_det is distinct from 'respostas_invalidas' then
+      v_f := v_f || E'\nFALHA A envio inválido ' || v_txt || ': ' || coalesce(v_det, 'sem erro'); end if;
+  end loop;
+  select count(*) into v_cnt from public.curso_recuperacao_tentativas t where t.aluno_id = a;
+  v_n := v_n + 1; if v_cnt <> 0 then v_f := v_f || E'\nFALHA envios inválidos gravaram ' || v_cnt || ' tentativa(s)'; end if;
+
+  -- recuperação desativada: indisponivel
+  update public.curso_recuperacoes set ativa = false where id = v_rec;
+  v_n := v_n + 1; if public.curso_recuperacao_checar(v_rec, a) is distinct from 'indisponivel' then
+    v_f := v_f || E'\nFALHA checar desativada: ' || coalesce(public.curso_recuperacao_checar(v_rec, a), 'null'); end if;
+  v_n := v_n + 1; if public.curso_recuperacao_checar(v_rec, x) is distinct from 'indisponivel' then
+    v_f := v_f || E'\nFALHA ordem indisponivel antes de sem_acesso'; end if;
+  select count(*) into v_cnt from public.curso_recuperacoes_disponiveis();
+  v_n := v_n + 1; if v_cnt <> 0 then v_f := v_f || E'\nFALHA desativada aparece em disponiveis'; end if;
+  v_det := null;
+  begin perform * from public.curso_recuperacao_questoes(v_rec);
+  exception when others then get stacked diagnostics v_det = pg_exception_detail; end;
+  v_n := v_n + 1; if v_det is distinct from 'indisponivel' then v_f := v_f || E'\nFALHA questoes desativada: ' || coalesce(v_det, 'sem erro'); end if;
+  v_det := null;
+  begin perform * from public.curso_enviar_recuperacao(v_rec, v_gab);
+  exception when others then get stacked diagnostics v_det = pg_exception_detail; end;
+  v_n := v_n + 1; if v_det is distinct from 'indisponivel' then v_f := v_f || E'\nFALHA envio desativada: ' || coalesce(v_det, 'sem erro'); end if;
+  update public.curso_recuperacoes set ativa = true where id = v_rec;
+
+  -- 1º envio: tudo certo
+  select * into res from public.curso_enviar_recuperacao(v_rec, v_gab);
+  v_n := v_n + 1; if res.acertos is distinct from 25 or res.total is distinct from 25 or res.numero is distinct from 1
+                     or res.nota is distinct from 10.00 or res.melhor_nota is distinct from 10.00
+                     or res.tentativas_restantes is distinct from 1 then
+    v_f := v_f || E'\nFALHA A 1º envio: ' || row_to_json(res)::text; end if;
+  select * into res from public.curso_recuperacoes_disponiveis();
+  v_n := v_n + 1; if res.tentativa_atual is distinct from 2 then v_f := v_f || E'\nFALHA A tentativa_atual após 1º envio: ' || coalesce(res.tentativa_atual::text, 'null'); end if;
+
+  -- nota original sobe para 7,00 entre abrir e enviar: recusa, sem gravar tentativa
+  update public.curso_notas set nota = 7.00 where avaliacao_id = v_av and aluno_id = a;
+  v_det := null;
+  begin perform * from public.curso_enviar_recuperacao(v_rec, v_gab);
+  exception when others then get stacked diagnostics v_det = pg_exception_detail; end;
+  v_n := v_n + 1; if v_det is distinct from 'nota_suficiente' then v_f := v_f || E'\nFALHA A nota subiu: ' || coalesce(v_det, 'sem erro'); end if;
+  select count(*) into v_cnt from public.curso_recuperacao_tentativas t where t.aluno_id = a;
+  v_n := v_n + 1; if v_cnt <> 1 then v_f := v_f || E'\nFALHA A nota subiu gravou tentativa (' || v_cnt || ')'; end if;
+  update public.curso_notas set nota = 5.20 where avaliacao_id = v_av and aluno_id = a;
+
+  -- 2º envio: tudo errado; vale a maior
+  select * into res from public.curso_enviar_recuperacao(v_rec, v_errado);
+  v_n := v_n + 1; if res.acertos is distinct from 0 or res.numero is distinct from 2 or res.nota is distinct from 0.00
+                     or res.melhor_nota is distinct from 10.00 or res.tentativas_restantes is distinct from 0 then
+    v_f := v_f || E'\nFALHA A 2º envio: ' || row_to_json(res)::text; end if;
+
+  -- 3º envio: esgotadas
+  v_det := null;
+  begin perform * from public.curso_enviar_recuperacao(v_rec, v_gab);
+  exception when others then get stacked diagnostics v_det = pg_exception_detail; end;
+  v_n := v_n + 1; if v_det is distinct from 'tentativas_esgotadas' then v_f := v_f || E'\nFALHA A 3º envio: ' || coalesce(v_det, 'sem erro'); end if;
+  v_det := null;
+  begin perform * from public.curso_recuperacao_questoes(v_rec);
+  exception when others then get stacked diagnostics v_det = pg_exception_detail; end;
+  v_n := v_n + 1; if v_det is distinct from 'tentativas_esgotadas' then v_f := v_f || E'\nFALHA A questoes esgotadas: ' || coalesce(v_det, 'sem erro'); end if;
+  select count(*) into v_cnt from public.curso_recuperacoes_disponiveis();
+  v_n := v_n + 1; if v_cnt <> 0 then v_f := v_f || E'\nFALHA A esgotada aparece em disponiveis'; end if;
+  select count(*) into v_cnt from public.curso_recuperacao_tentativas t where t.aluno_id = a;
+  v_n := v_n + 1; if v_cnt <> 2 then v_f := v_f || E'\nFALHA A total de tentativas: ' || v_cnt; end if;
+
+  -- curso_notas nunca é escrita pelas funções
+  select n.nota, n.observacoes into v_num, v_txt from public.curso_notas n where n.avaliacao_id = v_av and n.aluno_id = a;
+  v_n := v_n + 1; if v_num is distinct from 5.20 or v_txt is distinct from 'teste' then
+    v_f := v_f || E'\nFALHA curso_notas de A mudou: ' || coalesce(v_num::text, 'null') || ' / ' || coalesce(v_txt, 'null'); end if;
+
+  -- ---------- B (7,00), C (sem nota), E (admin sem nota): recusados ----------
+  foreach v_txt in array array['B:nota_suficiente', 'C:sem_nota', 'E:sem_nota'] loop
+    perform set_config('request.jwt.claim.sub',
+      (case split_part(v_txt, ':', 1) when 'B' then b when 'C' then c else e end)::text, true);
+    select count(*) into v_cnt from public.curso_recuperacoes_disponiveis();
+    v_n := v_n + 1; if v_cnt <> 0 then v_f := v_f || E'\nFALHA ' || v_txt || ' aparece em disponiveis'; end if;
+    v_det := null;
+    begin perform * from public.curso_recuperacao_questoes(v_rec);
+    exception when others then get stacked diagnostics v_det = pg_exception_detail; end;
+    v_n := v_n + 1; if v_det is distinct from split_part(v_txt, ':', 2) then
+      v_f := v_f || E'\nFALHA ' || v_txt || ' questoes: ' || coalesce(v_det, 'sem erro'); end if;
+    v_det := null;
+    begin perform * from public.curso_enviar_recuperacao(v_rec, v_gab);
+    exception when others then get stacked diagnostics v_det = pg_exception_detail; end;
+    v_n := v_n + 1; if v_det is distinct from split_part(v_txt, ':', 2) then
+      v_f := v_f || E'\nFALHA ' || v_txt || ' envio: ' || coalesce(v_det, 'sem erro'); end if;
+  end loop;
+  select count(*) into v_cnt from public.curso_recuperacao_tentativas t where t.aluno_id in (b, c, e);
+  v_n := v_n + 1; if v_cnt <> 0 then v_f := v_f || E'\nFALHA B/C/E gravaram tentativa'; end if;
+  select count(*) into v_cnt from public.curso_notas n where n.aluno_id in (c, e);
+  v_n := v_n + 1; if v_cnt <> 0 then v_f := v_f || E'\nFALHA criou nota para C/E'; end if;
+
+  -- ---------- sem perfil: sem_acesso ----------
+  v_n := v_n + 1; if public.curso_recuperacao_checar(v_rec, x) is distinct from 'sem_acesso' then
+    v_f := v_f || E'\nFALHA sem perfil: ' || coalesce(public.curso_recuperacao_checar(v_rec, x), 'null'); end if;
+  perform set_config('request.jwt.claim.sub', x::text, true);
+  v_det := null;
+  begin perform * from public.curso_enviar_recuperacao(v_rec, v_gab);
+  exception when others then get stacked diagnostics v_det = pg_exception_detail; end;
+  v_n := v_n + 1; if v_det is distinct from 'sem_acesso' then v_f := v_f || E'\nFALHA sem perfil envio: ' || coalesce(v_det, 'sem erro'); end if;
+
+  -- ---------- D (6,99): elegível; 13 acertos = 5,20 ----------
+  perform set_config('request.jwt.claim.sub', d::text, true);
+  select count(*) into v_cnt from public.curso_recuperacoes_disponiveis();
+  v_n := v_n + 1; if v_cnt <> 1 then v_f := v_f || E'\nFALHA D (6,99) não está disponível'; end if;
+  select * into res from public.curso_enviar_recuperacao(v_rec, v_parcial);
+  v_n := v_n + 1; if res.acertos is distinct from 13 or res.nota is distinct from 5.20 or res.numero is distinct from 1
+                     or res.melhor_nota is distinct from 5.20 or res.tentativas_restantes is distinct from 1 then
+    v_f := v_f || E'\nFALHA D envio parcial: ' || row_to_json(res)::text; end if;
+
+  -- ---------- permissões ----------
+  v_n := v_n + 1; if has_function_privilege('authenticated', 'public.curso_recuperacao_checar(uuid,uuid)', 'execute') then
+    v_f := v_f || E'\nFALHA authenticated pode executar curso_recuperacao_checar'; end if;
+  v_n := v_n + 1; if has_function_privilege('anon', 'public.curso_recuperacao_checar(uuid,uuid)', 'execute')
+                     or has_function_privilege('anon', 'public.curso_recuperacoes_disponiveis()', 'execute')
+                     or has_function_privilege('anon', 'public.curso_recuperacao_questoes(uuid)', 'execute')
+                     or has_function_privilege('anon', 'public.curso_enviar_recuperacao(uuid,int[])', 'execute') then
+    v_f := v_f || E'\nFALHA anon pode executar alguma função da recuperação'; end if;
+  v_n := v_n + 1; if not (has_function_privilege('authenticated', 'public.curso_recuperacoes_disponiveis()', 'execute')
+                     and has_function_privilege('authenticated', 'public.curso_recuperacao_questoes(uuid)', 'execute')
+                     and has_function_privilege('authenticated', 'public.curso_enviar_recuperacao(uuid,int[])', 'execute')) then
+    v_f := v_f || E'\nFALHA authenticated não pode executar as funções do aluno'; end if;
+  select count(*) into v_cnt from pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.prosecdef
+     and p.proname in ('curso_recuperacoes_disponiveis','curso_recuperacao_questoes','curso_enviar_recuperacao','curso_recuperacao_checar')
+     and p.proconfig @> array['search_path=public'];
+  v_n := v_n + 1; if v_cnt <> 4 then v_f := v_f || E'\nFALHA security definer/search_path em ' || v_cnt || ' de 4'; end if;
+
+  -- como o papel authenticated (aluno A logado)
+  perform set_config('request.jwt.claim.sub', a::text, true);
+  v_cnt := -1;
+  begin
+    set local role authenticated;
+    select count(*) into v_cnt from public.curso_recuperacao_questoes;   -- a TABELA (com gabarito)
+    reset role;
+  exception when others then v_cnt := -2; end;
+  v_n := v_n + 1; if v_cnt <> 0 then v_f := v_f || E'\nFALHA aluno lê a tabela de questões: ' || v_cnt; end if;
+  v_det := null;
+  begin
+    set local role authenticated;
+    insert into public.curso_recuperacao_tentativas (recuperacao_id, aluno_id, numero, respostas, acertos, pontos, nota)
+    values (v_rec, a, 9, '[]', 25, 25, 10);
+    reset role;
+  exception when insufficient_privilege then v_det := 'negado';
+            when others then v_det := 'outro erro: ' || sqlerrm; end;
+  v_n := v_n + 1; if v_det is distinct from 'negado' then v_f := v_f || E'\nFALHA aluno insere tentativa direto: ' || coalesce(v_det, 'inseriu'); end if;
+  v_det := null;
+  begin
+    set local role authenticated;
+    perform public.curso_recuperacao_checar(v_rec, a);
+    reset role;
+  exception when insufficient_privilege then v_det := 'negado';
+            when others then v_det := 'outro erro: ' || sqlerrm; end;
+  v_n := v_n + 1; if v_det is distinct from 'negado' then v_f := v_f || E'\nFALHA aluno executa checar: ' || coalesce(v_det, 'executou'); end if;
+  v_cnt := -1;
+  begin
+    set local role authenticated;
+    select count(*) into v_cnt from public.curso_recuperacao_tentativas;  -- só as próprias
+    reset role;
+  exception when others then v_cnt := -2; end;
+  v_n := v_n + 1; if v_cnt <> 2 then v_f := v_f || E'\nFALHA aluno vê tentativas: ' || v_cnt || ' (esperado 2, só as dele)'; end if;
+  v_cnt := -1;
+  begin
+    set local role authenticated;
+    select count(*) into v_cnt from public.curso_recuperacoes_disponiveis();  -- A já esgotou
+    reset role;
+  exception when others then v_cnt := -2; end;
+  v_n := v_n + 1; if v_cnt <> 0 then v_f := v_f || E'\nFALHA disponiveis como authenticated: ' || v_cnt; end if;
+
+  -- ---------- fim: desfaz tudo ----------
+  if v_f = '' then
+    raise exception 'RESULTADO: OK (% asserções)', v_n;
+  else
+    raise exception 'RESULTADO: % falha(s) em % asserções%', (length(v_f) - length(replace(v_f, 'FALHA', ''))) / 5, v_n, v_f;
+  end if;
+end
+$teste$;
