@@ -839,7 +839,10 @@ async function abrirAvaliacaoNoSite(avaliacaoId, botao){
 async function carregarRecuperacoes(){
   const bloco = document.getElementById("blocoRecuperacoes");
   const divEl = document.getElementById("listaRecuperacoes");
+  // não recria a lista enquanto o aluno está com uma prova de recuperação aberta (perderia as marcações)
+  if(divEl.querySelector(".formRecuperacao")) return;
   const { data, error } = await sb.rpc("curso_recuperacoes_disponiveis");
+  if(divEl.querySelector(".formRecuperacao")) return;   // abriu durante a consulta
   if(error || !data || !data.length){
     bloco.hidden = true;
     divEl.innerHTML = "";
@@ -908,8 +911,8 @@ async function abrirRecuperacao(recuperacaoId, botao){
       ? `Você ainda tem ${r.tentativas_restantes} tentativa(s).`
       : "Você usou todas as tentativas da recuperação.";
     area.innerHTML = `<div style="margin-top:12px;padding:12px;border-radius:8px;background:var(--cinza-claro);">
-      <strong>Você acertou ${r.acertos} de ${r.total} — nota ${r.nota}.</strong><br>
-      Sua melhor nota na recuperação é <strong>${r.melhor_nota}</strong>. ${sobra}
+      <strong>Você acertou ${r.acertos} de ${r.total} — nota ${fmtNota(r.nota)}.</strong><br>
+      Sua melhor nota na recuperação é <strong>${fmtNota(r.melhor_nota)}</strong>. ${sobra}
     </div>`;
     if(r.tentativas_restantes > 0){
       // mantém o resultado na tela e só atualiza o botão para a próxima tentativa
@@ -956,7 +959,7 @@ async function carregarNotas(){
         : '<span class="tag tag-reprovado">Feita — abaixo do mínimo</span>';
     }
     const rec = recPorAv[av.id];
-    if(rec) obs += (obs ? " — " : "") + `Recuperação: melhor nota ${rec.melhor} (${rec.qtd} tentativa(s))`;
+    if(rec) obs += (obs ? " — " : "") + `Recuperação: melhor nota ${fmtNota(rec.melhor)} (${rec.qtd} tentativa(s))`;
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${escapeHtml(av.titulo)}${av.curso_modulos?.titulo ? ` <small style="color:#777;">(${escapeHtml(av.curso_modulos.titulo)})</small>` : ""}</td>
