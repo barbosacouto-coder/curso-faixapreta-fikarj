@@ -831,7 +831,7 @@ async function abrirAvaliacaoNoSite(avaliacaoId, botao){
       ${r.contada ? `Sua nota vigente nesta avaliação é <strong>${r.nota_vigente}</strong>.` : "Esta tentativa não conta para a nota (limite de tentativas atingido)."}
     </div>`;
     await carregarNotas();
-    setTimeout(carregarAvaliacoesDisponiveis, 4000);
+    setTimeout(() => { carregarAvaliacoesDisponiveis(); carregarRecuperacoes(); }, 4000);
   });
 }
 
@@ -911,9 +911,14 @@ async function abrirRecuperacao(recuperacaoId, botao){
       <strong>Você acertou ${r.acertos} de ${r.total} — nota ${r.nota}.</strong><br>
       Sua melhor nota na recuperação é <strong>${r.melhor_nota}</strong>. ${sobra}
     </div>`;
-    botao.hidden = true;
+    if(r.tentativas_restantes > 0){
+      // mantém o resultado na tela e só atualiza o botão para a próxima tentativa
+      botao.textContent = `Fazer Recuperação (tentativa ${r.numero + 1} de ${r.numero + r.tentativas_restantes})`;
+      botao.disabled = false;
+    } else {
+      botao.hidden = true;
+    }
     await carregarNotas();
-    if(r.tentativas_restantes > 0) setTimeout(carregarRecuperacoes, 4000);
   });
 }
 
