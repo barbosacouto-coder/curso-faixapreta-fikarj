@@ -249,7 +249,7 @@
     <section class="painel" id="tab-tarefas">
       <div class="card">
         <h3>Nova tarefa (trabalho)</h3>
-        <p>Prazo para concluir o curso e enviar trabalhos e tarefas: <time datetime="2027-01-20">20/01/2027</time>.</p>
+        <p>Prazo para concluir o curso e enviar trabalhos e tarefas: <time datetime="2027-01-20T23:59:59-03:00">20/01/2027, às 23h59 (horário de Brasília)</time>.</p>
         <div class="grid-form">
           <div>
             <label>Módulo</label>
@@ -1415,8 +1415,17 @@ async function prepararEnvioAdmin(){
   const selA = document.getElementById("envAdmAluno");
   const selT = document.getElementById("envAdmTarefa");
   const a0 = selA.value, t0 = selT.value;
-  const { data } = await sb.from("curso_tarefas").select("id, titulo, tipo_entrega, curso_modulos(titulo)").order("criado_em");
-  tarefasEnvAdm = data || [];
+  const [tarefas, prazo] = await Promise.all([
+    sb.from("curso_tarefas").select("id, titulo, tipo_entrega, curso_modulos(titulo)").order("criado_em"),
+    sb.rpc("curso_envios_abertos")
+  ]);
+  tarefasEnvAdm = tarefas.data || [];
+  document.getElementById("envAdmBtn").disabled = prazo.data === false;
+  if(prazo.data === false){
+    const msg = document.getElementById("envAdmMsg");
+    msg.textContent = "Prazo encerrado: os envios terminaram em 20/01/2027, às 23h59 (horário de Brasília).";
+    msg.className = "msg erro";
+  }
   selA.innerHTML = ""; selT.innerHTML = "";
   alunosCache.forEach(a => { const o = document.createElement("option"); o.value = a.id; o.textContent = a.nome_completo; selA.appendChild(o); });
   tarefasEnvAdm.forEach(t => { const o = document.createElement("option"); o.value = t.id; o.textContent = `${t.titulo} (${t.curso_modulos?.titulo || ""})`; selT.appendChild(o); });
@@ -1440,6 +1449,12 @@ document.getElementById("envAdmBtn").addEventListener("click", async () => {
   if(!alunoId || !t){ msgEl.textContent = "Escolha o aluno e a tarefa. Se não houver tarefa, crie uma na aba Tarefas."; msgEl.className = "msg erro"; return; }
   const payload = { tarefa_id: tarefaId, aluno_id: alunoId, status: "pendente", nota: null, feedback: null, avaliado_em: null, enviado_em: new Date().toISOString() };
   try{
+    const { data: enviosAbertos, error: prazoErro } = await sb.rpc("curso_envios_abertos");
+    if(prazoErro) throw new Error("Não foi possível conferir o prazo agora. Tente novamente.");
+    if(enviosAbertos !== true){
+      document.getElementById("envAdmBtn").disabled = true;
+      throw new Error("Prazo encerrado: os envios terminaram em 20/01/2027, às 23h59 (horário de Brasília).");
+    }
     if(t.tipo_entrega === "documento"){
       const arquivo = document.getElementById("envAdmArquivo").files[0];
       if(!arquivo){ msgEl.textContent = "Escolha o arquivo."; msgEl.className = "msg erro"; return; }

@@ -101,7 +101,7 @@
       <button data-tab="professor" id="tabProfessorBtn" style="display:none;">Meus Alunos</button>
       <button data-tab="conselho" id="tabConselhoBtn" style="display:none;">Sugerir Tema</button>
     </nav>
-    <p class="card">Prazo para concluir o curso e enviar trabalhos e tarefas: <time datetime="2027-01-20">20/01/2027</time>.</p>
+    <p class="card">Prazo para concluir o curso e enviar trabalhos e tarefas: <time datetime="2027-01-20T23:59:59-03:00">20/01/2027, às 23h59 (horário de Brasília)</time>.</p>
 
     <dialog id="avisoTccDialog" aria-labelledby="avisoTccTitulo" aria-describedby="avisoTccDetalhe"
       style="width:min(92vw,440px);border:0;border-radius:14px;padding:24px;box-shadow:0 12px 52px #0005;">
@@ -641,7 +641,17 @@ function criarPlayerYT(aula){
 }
 
 // ---------- TAREFAS ----------
+const mensagemPrazoEncerrado = "Prazo encerrado: os envios terminaram em 20/01/2027, às 23h59 (horário de Brasília).";
+
+async function verificarPrazoEnvio(){
+  const { data, error } = await sb.rpc("curso_envios_abertos");
+  if(error) throw new Error("Não foi possível conferir o prazo agora. Tente novamente.");
+  if(data !== true) throw new Error(mensagemPrazoEncerrado);
+}
+
 async function carregarTarefas(){
+  const { data: enviosAbertos } = await sb.rpc("curso_envios_abertos");
+  const prazoEncerrado = enviosAbertos === false;
   const { data: todasTarefas, error } = await sb.from("curso_tarefas").select("*, curso_modulos(titulo)").order("criado_em");
   const { data: minhasSubmissoes } = await sb.from("curso_submissoes").select("*").eq("aluno_id", alunoId);
   const { data: segundosTcc, error: erroSegundosTcc } = minhasSubmissoes?.length
@@ -704,21 +714,22 @@ async function carregarTarefas(){
         Tarefa executada
       </label>
       ${statusHtml}
-      ${!tccSeparado && reenviosRestantes > 0 ? `<p style="font-size:13px;color:#BC002D;">Sua nota ficou abaixo de 6: você pode reenviar esta tarefa mais ${reenviosRestantes} ${reenviosRestantes === 1 ? "vez" : "vezes"}.</p>` : ""}
+      ${prazoEncerrado ? `<p><strong>${mensagemPrazoEncerrado}</strong></p>` : ""}
+      ${!prazoEncerrado && !tccSeparado && reenviosRestantes > 0 ? `<p style="font-size:13px;color:#BC002D;">Sua nota ficou abaixo de 6: você pode reenviar esta tarefa mais ${reenviosRestantes} ${reenviosRestantes === 1 ? "vez" : "vezes"}.</p>` : ""}
       ${tccSeparado && envio ? `
         <div class="campo">
           <strong>Segundo envio do TCC</strong>
           ${segundo ? `<p>Segundo arquivo recebido em ${new Date(segundo.enviado_em).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"})}.
             <a href="#" class="verParecer" data-path="${escapeHtml(segundo.arquivo_path)}">Abrir segundo arquivo</a>.</p>`
             : erroSegundosTcc ? "<p>Não foi possível conferir o segundo envio. Recarregue a página.</p>"
-            : t.publicado && envio.tipo_envio === "arquivo" && envio.arquivo_path ? `
+            : !prazoEncerrado && t.publicado && envio.tipo_envio === "arquivo" && envio.arquivo_path ? `
               <p>Você pode enviar mais uma versão. O primeiro arquivo e a nota já lançada não serão substituídos automaticamente.</p>
               <label for="segundoTcc-${envio.id}">Arquivo da segunda versão</label>
               <input id="segundoTcc-${envio.id}" class="segundoTccArquivo" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" />
               <button type="button" class="btn btn-azul enviarSegundoTcc" data-envio="${envio.id}">Enviar segunda versão</button>
               <p class="msg segundoTccMsg" role="status"></p>` : ""}
         </div>` : ""}
-      ${podeReenviar ? `
+      ${!prazoEncerrado && podeReenviar ? `
         <div class="campo">
           ${t.tipo_entrega === "documento"
             ? `<label>Enviar arquivo (documento ou imagem)</label><input type="file" class="arquivoInput" data-tarefa="${t.id}" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,image/*" />`
@@ -753,6 +764,7 @@ async function carregarTarefas(){
       btn.disabled = true;
       mensagem.textContent = "Enviando segunda versão...";
       try {
+        await verificarPrazoEnvio();
         const path = `${alunoId}/tcc-segundo-${btn.dataset.envio}-${crypto.randomUUID()}.${ext}`;
         const { error: uploadError } = await sb.storage.from("curso-trabalhos").upload(path, arquivo);
         if(uploadError) throw uploadError;
@@ -765,7 +777,9 @@ async function carregarTarefas(){
         mensagem.textContent = "Segundo arquivo recebido com sucesso.";
         await carregarTarefas();
       } catch(e) {
-        mensagem.textContent = "Não foi possível confirmar o segundo envio. Recarregue a página antes de tentar novamente.";
+        mensagem.textContent = e.message?.startsWith("Prazo encerrado") || e.message?.startsWith("Não foi possível conferir o prazo")
+          ? e.message
+          : "Não foi possível confirmar o segundo envio. Recarregue a página antes de tentar novamente.";
       } finally {
         btn.disabled = false;
       }
@@ -780,6 +794,7 @@ async function carregarTarefas(){
       msgEl.textContent = "Enviando..."; msgEl.className = "msg envioMsg";
 
       try{
+        await verificarPrazoEnvio();
         let payload = { tarefa_id: tarefaId, aluno_id: alunoId, status: "pendente" };
 
         if(tipo === "documento"){
