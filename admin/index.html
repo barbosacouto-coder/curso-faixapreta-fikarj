@@ -249,6 +249,7 @@
     <section class="painel" id="tab-tarefas">
       <div class="card">
         <h3>Nova tarefa (trabalho)</h3>
+        <p>Prazo para concluir o curso e enviar trabalhos e tarefas: <time datetime="2027-01-20">20/01/2027</time>.</p>
         <div class="grid-form">
           <div>
             <label>Módulo</label>
@@ -397,7 +398,7 @@
     <section class="painel" id="tab-matriz">
       <div class="card">
         <h3>Avaliações de cada aluno</h3>
-        <p style="font-size:13px;color:#555;margin-top:-4px;">Veja a nota de cada aluno em cada avaliação e quais avaliações ainda faltam. "FALTA" = o aluno ainda não fez.</p>
+        <p style="font-size:13px;color:#555;margin-top:-4px;">Cada avaliação e o TCC aprovado têm o mesmo peso. A média é parcial enquanto faltar uma nota.</p>
         <div class="linha" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;">
           <div><label>Alunos</label>
             <select id="matrizAtivos"><option value="ativos">Só ativos</option><option value="todos">Todos</option></select></div>
@@ -455,6 +456,7 @@
   </dialog>
 </div>
 
+<script src="../notas-curso.js"></script>
 <script>
 const SUPABASE_URL = "https://jhvbpssigakvhjfjqazc.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpodmJwc3NpZ2FrdmhqZmpxYXpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3OTU5MjcsImV4cCI6MjEwODM3MTkyN30.aDf6xB7B9XfPL49ZLCXi9PdDiKOPt4T_Anjxw98oyRE";
@@ -517,21 +519,32 @@ async function carregarMatriz(){
   const resumo = document.getElementById("matrizResumo");
   resumo.textContent = "Carregando…"; resumo.className = "msg";
   if(!alunosCache.length) await carregarAlunos();
-  const [{ data: avs, error: e1 }, { data: notas, error: e2 }] = await Promise.all([
+  const [avaliacoes, notasCurso, tarefas] = await Promise.all([
     sb.from("curso_avaliacoes").select("id, titulo, nota_minima_aprovacao, curso_modulos(titulo, ordem)").eq("publicado", true),
     sb.from("curso_notas").select("avaliacao_id, aluno_id, nota").limit(5000),
+    tccsPublicados(sb)
   ]);
-  if(e1 || e2){ resumo.textContent = "Erro ao carregar: " + (e1 || e2).message; resumo.className = "msg erro"; return; }
-  const lista = (avs || []).slice().sort((a, b) => (a.curso_modulos?.ordem ?? 99) - (b.curso_modulos?.ordem ?? 99));
+  const envios = tarefas.data?.length
+    ? await sb.from("curso_submissoes").select("aluno_id, tarefa_id, nota, status")
+      .in("tarefa_id", tarefas.data.map(t => t.id))
+    : { data: [] };
+  const erro = avaliacoes.error || notasCurso.error || tarefas.error || envios.error;
+  if(erro){ resumo.textContent = "Erro ao carregar: " + erro.message; resumo.className = "msg erro"; return; }
+  const lista = (avaliacoes.data || []).slice().sort((a, b) => (a.curso_modulos?.ordem ?? 99) - (b.curso_modulos?.ordem ?? 99));
   const mapa = {};
-  (notas || []).forEach(n => { mapa[n.aluno_id + "|" + n.avaliacao_id] = n.nota; });
-  matrizDados = { avs: lista, mapa };
+  (notasCurso.data || []).forEach(n => { mapa[n.aluno_id + "|" + n.avaliacao_id] = n.nota; });
+  const enviosPorAluno = new Map();
+  for(const envio of envios.data || []){
+    if(!enviosPorAluno.has(envio.aluno_id)) enviosPorAluno.set(envio.aluno_id, []);
+    enviosPorAluno.get(envio.aluno_id).push(envio);
+  }
+  matrizDados = { avs: lista, mapa, tarefasTcc: tarefas.data || [], enviosPorAluno };
   desenharMatriz();
 }
 
 function desenharMatriz(){
   if(!matrizDados) return;
-  const { avs, mapa } = matrizDados;
+  const { avs, mapa, tarefasTcc, enviosPorAluno } = matrizDados;
   const soAtivos = document.getElementById("matrizAtivos").value === "ativos";
   const filtro = document.getElementById("matrizFiltro").value;
   const busca = document.getElementById("matrizBusca").value.trim().toLowerCase();
@@ -543,18 +556,27 @@ function desenharMatriz(){
       const nota = mapa[a.id + "|" + av.id];
       return nota == null ? { tipo: "falta" } : { tipo: nota >= av.nota_minima_aprovacao ? "ok" : "baixa", nota };
     });
-    return { a, cel, faltam: cel.filter(c => c.tipo === "falta").length };
+    const tccs = notasDeTcc(tarefasTcc, enviosPorAluno.get(a.id) || [], a.em_exame);
+    const media = mediaCurso([...cel.map(c => c.nota), ...tccs.map(tcc => tcc.notaFinal)]);
+    const tcc = tccs.map(t => {
+      if(t.notaFinal != null) return fmtNota(t.notaFinal);
+      if(t.nota != null) return fmtNota(t.nota) + " (sem aprovação)";
+      return t.status ? "Sem nota" : "Falta entregar";
+    }).join(" / ") || "Não se aplica";
+    return { a, cel, tcc, media, faltam: cel.filter(c => c.tipo === "falta").length };
   }).filter(l => filtro === "todos" || (filtro === "faltam" ? l.faltam > 0 : l.faltam === 0));
   matrizDados.linhas = linhas;
 
-  const cab = `<thead><tr><th>Aluno</th><th>Graduação</th>${avs.map(av => `<th title="${escapeHtml(av.titulo)}">${escapeHtml(av.curso_modulos?.titulo || av.titulo)}<br><small style="font-weight:normal;">mín. ${av.nota_minima_aprovacao}</small></th>`).join("")}<th>Faltam</th></tr></thead>`;
+  const cab = `<thead><tr><th>Aluno</th><th>Graduação</th>${avs.map(av => `<th title="${escapeHtml(av.titulo)}">${escapeHtml(av.curso_modulos?.titulo || av.titulo)}<br><small style="font-weight:normal;">mín. ${av.nota_minima_aprovacao}</small></th>`).join("")}<th>Faltam</th><th>TCC</th><th>Média final</th></tr></thead>`;
   const corpo = linhas.map(l => `<tr>
       <td>${escapeHtml(l.a.nome_completo)}${l.a.ativo ? "" : ' <small style="color:#999;">(inativo)</small>'}</td>
       <td>${escapeHtml(l.a.faixa || "")}</td>
       ${l.cel.map(c => c.tipo === "falta" ? '<td><span class="tag tag-pendente">FALTA</span></td>'
         : `<td><span class="tag ${c.tipo === "ok" ? "tag-aprovado" : "tag-reprovado"}">${c.nota}</span></td>`).join("")}
-      <td><strong>${l.faltam}</strong></td></tr>`).join("");
-  document.getElementById("matrizTabela").innerHTML = cab + `<tbody>${corpo || `<tr><td colspan="${avs.length + 3}" style="color:#999;">Nenhum aluno neste filtro.</td></tr>`}</tbody>`;
+      <td><strong>${l.faltam}</strong></td>
+      <td>${escapeHtml(l.tcc)}</td>
+      <td>${l.media.valor == null ? "—" : fmtNota(l.media.valor) + (l.media.completa ? "" : " (parcial)")}</td></tr>`).join("");
+  document.getElementById("matrizTabela").innerHTML = cab + `<tbody>${corpo || `<tr><td colspan="${avs.length + 5}" style="color:#999;">Nenhum aluno neste filtro.</td></tr>`}</tbody>`;
 
   const porAv = avs.map((av, i) => `${av.curso_modulos?.titulo || av.titulo}: ${linhas.filter(l => l.cel[i].tipo !== "falta").length}/${linhas.length} fizeram`);
   resumo.textContent = `${linhas.length} aluno(s). ` + porAv.join(" · ");
@@ -565,9 +587,11 @@ function baixarMatrizCsv(){
   if(!matrizDados || !matrizDados.linhas) return;
   const { avs, linhas } = matrizDados;
   const esc = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const linhasCsv = [["Aluno", "Graduação", "Situação", ...avs.map(av => av.curso_modulos?.titulo || av.titulo), "Faltam"].map(esc).join(";")];
+  const linhasCsv = [["Aluno", "Graduação", "Situação", ...avs.map(av => av.curso_modulos?.titulo || av.titulo), "Faltam", "TCC", "Média final", "Situação da média"].map(esc).join(";")];
   linhas.forEach(l => linhasCsv.push([l.a.nome_completo, l.a.faixa || "", l.a.ativo ? "Ativo" : "Inativo",
-    ...l.cel.map(c => c.tipo === "falta" ? "FALTA" : String(c.nota).replace(".", ",")), l.faltam].map(esc).join(";")));
+    ...l.cel.map(c => c.tipo === "falta" ? "FALTA" : String(c.nota).replace(".", ",")), l.faltam, l.tcc,
+    l.media.valor == null ? "" : fmtNota(l.media.valor),
+    l.media.valor == null ? "Sem notas" : l.media.completa ? "Final" : "Parcial"].map(esc).join(";")));
   const blob = new Blob(["\ufeff" + linhasCsv.join("\r\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = "avaliacoes-por-aluno.csv";

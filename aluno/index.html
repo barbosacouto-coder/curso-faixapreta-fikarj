@@ -101,6 +101,7 @@
       <button data-tab="professor" id="tabProfessorBtn" style="display:none;">Meus Alunos</button>
       <button data-tab="conselho" id="tabConselhoBtn" style="display:none;">Sugerir Tema</button>
     </nav>
+    <p class="card">Prazo para concluir o curso e enviar trabalhos e tarefas: <time datetime="2027-01-20">20/01/2027</time>.</p>
 
     <dialog id="avisoTccDialog" aria-labelledby="avisoTccTitulo" aria-describedby="avisoTccDetalhe"
       style="width:min(92vw,440px);border:0;border-radius:14px;padding:24px;box-shadow:0 12px 52px #0005;">
@@ -175,6 +176,7 @@
           <thead><tr><th>Avaliação</th><th>Nota</th><th>Situação</th><th>Observações</th></tr></thead>
           <tbody id="listaNotasAluno"></tbody>
         </table>
+        <p id="mediaCursoAluno" aria-live="polite"></p>
       </div>
     </section>
 
@@ -191,6 +193,7 @@
   </main>
 </div>
 
+<script src="../notas-curso.js"></script>
 <script>
 const SUPABASE_URL = "https://jhvbpssigakvhjfjqazc.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpodmJwc3NpZ2FrdmhqZmpxYXpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3OTU5MjcsImV4cCI6MjEwODM3MTkyN30.aDf6xB7B9XfPL49ZLCXi9PdDiKOPt4T_Anjxw98oyRE";
@@ -1000,9 +1003,22 @@ async function abrirRecuperacao(recuperacaoId, botao){
 }
 
 async function carregarNotas(){
-  const { data: avs, error } = await sb.from("curso_avaliacoes").select("id, titulo, nota_minima_aprovacao, curso_modulos(titulo, ordem)").eq("publicado", true);
-  const { data: notas } = await sb.from("curso_notas").select("avaliacao_id, nota, observacoes").eq("aluno_id", alunoId);
-  const { data: recTent } = await sb.rpc("curso_minhas_recuperacoes");
+  const id = alunoId;
+  const [avaliacoes, notasCurso, recuperacoes, tarefas, perfil] = await Promise.all([
+    sb.from("curso_avaliacoes").select("id, titulo, nota_minima_aprovacao, curso_modulos(titulo, ordem)").eq("publicado", true),
+    sb.from("curso_notas").select("avaliacao_id, nota, observacoes").eq("aluno_id", id),
+    sb.rpc("curso_minhas_recuperacoes"),
+    tccsPublicados(sb),
+    sb.from("curso_perfis").select("em_exame").eq("id", id).maybeSingle()
+  ]);
+  const envios = tarefas.data?.length
+    ? await sb.from("curso_submissoes").select("tarefa_id, nota, status").eq("aluno_id", id)
+      .in("tarefa_id", tarefas.data.map(t => t.id))
+    : { data: [] };
+  if(alunoId !== id) return;
+  const { data: avs, error } = avaliacoes;
+  const { data: notas } = notasCurso;
+  const { data: recTent } = recuperacoes;
   const recPorAv = {}; // avaliacao_id -> { melhor, qtd }
   (recTent || []).forEach(t => {
     const x = recPorAv[t.avaliacao_id] || (recPorAv[t.avaliacao_id] = { melhor: 0, qtd: 0 });
@@ -1010,15 +1026,17 @@ async function carregarNotas(){
   });
   const tbody = document.getElementById("listaNotasAluno");
   const resumo = document.getElementById("resumoAvaliacoes");
+  const mediaEl = document.getElementById("mediaCursoAluno");
   tbody.innerHTML = "";
-  if(error || !avs || !avs.length){
-    tbody.innerHTML = '<tr><td colspan="4" style="color:#999;">Nenhuma avaliação publicada ainda.</td></tr>';
-    if(resumo) resumo.textContent = "";
+  mediaEl.textContent = "";
+  resumo.textContent = "";
+  if(error || notasCurso.error){
+    tbody.innerHTML = '<tr><td colspan="4">Não foi possível carregar as notas.</td></tr>';
     return;
   }
   const porAv = {};
   (notas || []).forEach(n => { porAv[n.avaliacao_id] = n; });
-  const lista = avs.slice().sort((x, y) => (x.curso_modulos?.ordem ?? 99) - (y.curso_modulos?.ordem ?? 99));
+  const lista = (avs || []).slice().sort((x, y) => (x.curso_modulos?.ordem ?? 99) - (y.curso_modulos?.ordem ?? 99));
   const faltam = [];
   lista.forEach(av => {
     const n = porAv[av.id];
@@ -1027,7 +1045,7 @@ async function carregarNotas(){
       faltam.push(av.curso_modulos?.titulo || av.titulo);
       situacao = '<span class="tag tag-pendente">Falta fazer</span>';
     } else {
-      nota = n.nota; obs = n.observacoes || "";
+      nota = fmtNota(n.nota); obs = n.observacoes || "";
       situacao = n.nota >= av.nota_minima_aprovacao
         ? '<span class="tag tag-aprovado">Feita — aprovado</span>'
         : '<span class="tag tag-reprovado">Feita — abaixo do mínimo</span>';
@@ -1042,7 +1060,25 @@ async function carregarNotas(){
       <td>${escapeHtml(obs)}</td>`;
     tbody.appendChild(tr);
   });
-  if(resumo){
+  if(tarefas.error || envios.error || perfil.error || !perfil.data){
+    mediaEl.textContent = "Não foi possível conferir o TCC e calcular a média.";
+  } else {
+    const tccs = notasDeTcc(tarefas.data || [], envios.data || [], perfil.data.em_exame);
+    for(const tcc of tccs){
+      const tr = document.createElement("tr");
+      const situacao = tcc.status === "aprovado" ? "Aprovado"
+        : tcc.nota != null ? "Avaliado, sem aprovação" : tcc.status ? "Sem nota" : "Falta entregar";
+      tr.innerHTML = `<td>${escapeHtml(tcc.titulo)}</td><td>${fmtNota(tcc.nota)}</td><td>${situacao}</td><td></td>`;
+      tbody.appendChild(tr);
+    }
+    const media = mediaCurso([...lista.map(av => porAv[av.id]?.nota), ...tccs.map(tcc => tcc.notaFinal)]);
+    mediaEl.textContent = media.valor == null ? "Média disponível após o lançamento das notas."
+      : `${media.completa ? "Média final" : "Média parcial"}: ${fmtNota(media.valor)}. Cada avaliação e o TCC aprovado têm o mesmo peso.`;
+    if(!lista.length && !tccs.length){
+      tbody.innerHTML = '<tr><td colspan="4">Nenhuma avaliação publicada ainda.</td></tr>';
+    }
+  }
+  if(resumo && lista.length){
     const feitas = lista.length - faltam.length;
     resumo.textContent = `Você já fez ${feitas} de ${lista.length} avaliações.` + (faltam.length ? ` Faltam: ${faltam.join(", ")}.` : " 🎉 Todas feitas!");
     resumo.style.color = faltam.length ? "#555" : "#009C37";
@@ -1251,9 +1287,8 @@ async function gerarCertificadoPdf(cert, historico){
   }
 
   // Média geral: simples, todas as notas do histórico (avaliações + TCC) com o mesmo peso
-  const notasValidas = historico.map(i => Number(i.nota)).filter(n => !isNaN(n));
-  if(notasValidas.length){
-    const media = notasValidas.reduce((a, b) => a + b, 0) / notasValidas.length;
+  const media = mediaCurso(historico.map(item => item.nota)).valor;
+  if(media != null){
     doc.setFillColor(240,244,247);
     doc.rect(36, y - 2, 225, 9, "F");
     doc.setFont("helvetica", "bold");
