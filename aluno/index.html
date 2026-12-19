@@ -102,6 +102,16 @@
       <button data-tab="conselho" id="tabConselhoBtn" style="display:none;">Sugerir Tema</button>
     </nav>
 
+    <dialog id="avisoTccDialog" aria-labelledby="avisoTccTitulo" aria-describedby="avisoTccDetalhe"
+      style="width:min(92vw,440px);border:0;border-radius:14px;padding:24px;box-shadow:0 12px 52px #0005;">
+      <h2 id="avisoTccTitulo" style="margin:0 0 12px;">Avaliação do TCC disponível</h2>
+      <p id="avisoTccDetalhe">A nota e o parecer do seu TCC estão disponíveis em Minhas Tarefas.</p>
+      <form method="dialog" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;">
+        <button type="submit" id="abrirTccAvaliado" class="btn btn-azul" autofocus>Ver avaliação</button>
+        <button type="submit" class="btn btn-cinza">Agora não</button>
+      </form>
+    </dialog>
+
     <div id="avisoAvaliacoes" class="card" hidden>
       <p id="avisoAvaliacoesTexto" role="status"></p>
       <button type="button" id="abrirAvaliacoes" class="btn btn-azul">Ver em Minhas Tarefas</button>
@@ -462,9 +472,23 @@ document.getElementById("enviarSugestaoBtn").addEventListener("click", async () 
   await carregarMinhasSugestoes();
 });
 
+document.getElementById("abrirTccAvaliado").addEventListener("click", () => {
+  document.getElementById("tabTarefasBtn").click();
+  requestAnimationFrame(() => document.querySelector("[data-tcc-avaliado]")?.scrollIntoView({ block: "start" }));
+});
+async function mostrarAvisoTcc(){
+  const atual = alunoId;
+  const dialog = document.getElementById("avisoTccDialog");
+  if(!atual || typeof dialog.showModal !== "function" || dialog.open) return;
+  try {
+    const { data, error } = await sb.rpc("curso_exibir_aviso_tcc");
+    if(!error && data === true && alunoId === atual && !dialog.open) dialog.showModal();
+  } catch { /* O aviso permanente em Minhas Tarefas continua disponível. */ }
+}
 async function carregarTudo(){
   if(location.hash === "#tarefas") document.getElementById("tabTarefasBtn").click();
   await carregarTarefas();
+  void mostrarAvisoTcc();
   await carregarAulas();
   await carregarAvaliacoesDisponiveis();
   await carregarRecuperacoes();
@@ -665,6 +689,7 @@ async function carregarTarefas(){
       ? Math.max(0, 2 - (envio.reenvios_extras || 0)) : 0;
     const tccSeparado = !!(t.so_exame && t.tipo_entrega === "documento" && /^TCC/i.test(t.titulo));
     const segundo = envio && segundosPorEnvio.get(envio.id);
+    if(tccSeparado && envio?.nota != null && envio?.parecer_pdf_path) card.dataset.tccAvaliado = "";
     const podeReenviar = !envio || (!tccSeparado && (envio.status === "pendente" || envio.status === "revisar" || reenviosRestantes > 0));
 
     card.innerHTML = `
