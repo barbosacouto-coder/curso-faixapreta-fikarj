@@ -1443,6 +1443,9 @@ async function carregarSubmissoes(){
   prepararEnvioAdmin();
   const { data, error } = await sb.from("curso_submissoes").select("*, curso_tarefas(titulo), curso_perfis(nome_completo)").order("enviado_em", { ascending: false });
   if(error) return;
+  const { data: segundos, error: erroSegundos } = await sb.from("curso_tcc_segundos_envios")
+    .select("submissao_id, arquivo_path, enviado_em");
+  const segundosPorEnvio = new Map((segundos || []).map(s => [s.submissao_id, s]));
   const tbody = document.getElementById("listaSubmissoes");
   tbody.innerHTML = "";
   (data || []).forEach(s => {
@@ -1450,10 +1453,12 @@ async function carregarSubmissoes(){
     const envio = s.tipo_envio === "link"
       ? `<a href="${escapeHtml(s.link_url)}" target="_blank" rel="noopener">abrir link</a>`
       : `<a href="#" class="verArquivo" data-path="${escapeHtml(s.arquivo_path || '')}">ver arquivo</a>`;
+    const segundo = segundosPorEnvio.get(s.id);
     tr.innerHTML = `
       <td>${escapeHtml(s.curso_perfis?.nome_completo || "")}</td>
       <td>${escapeHtml(s.curso_tarefas?.titulo || "")}</td>
-      <td>${envio}</td>
+      <td>${segundo ? `<span>1º envio:</span> ${envio}<br><a href="#" class="verArquivo" data-path="${escapeHtml(segundo.arquivo_path)}">2º envio do TCC</a>
+        <small>(${new Date(segundo.enviado_em).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"})})</small>` : envio}${erroSegundos && /^TCC/i.test(s.curso_tarefas?.titulo || "") ? "<br><small>Segundo envio indisponível para consulta.</small>" : ""}</td>
       <td><span class="tag tag-${s.status}">${s.status}</span></td>
       <td>${fmtNota(s.nota)}</td>
       <td>${escapeHtml(s.feedback || "")}${s.parecer_pdf_path ? `<div><a href="#" class="verParecer" data-path="${escapeHtml(s.parecer_pdf_path)}">📄 Parecer (PDF)</a></div>` : ""}</td>
