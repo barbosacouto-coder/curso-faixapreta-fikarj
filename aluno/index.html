@@ -1138,7 +1138,8 @@ async function carregarProgresso(){
       try {
         const historico = await montarHistoricoDiploma(sb, alunoId);
         const nome = document.getElementById("nomeAluno").textContent.replace(/^Olá, /, "").trim();
-        await gerarCertificadoPdf(cert, historico, nome);
+        const graduacao = await graduacaoDiploma(sb, alunoId);
+        await gerarCertificadoPdf(cert, historico, nome, graduacao);
       } catch {
         certEl.textContent = "Não foi possível gerar o PDF com o histórico completo. Tente novamente.";
         certEl.style.color = "#777";

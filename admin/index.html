@@ -1645,7 +1645,8 @@ document.getElementById("listaProgresso").addEventListener("click", async (ev) =
     const { data: vigentes } = await sb.rpc("curso_cadastro_vigente_fikarj");
     const vigente = (vigentes || []).find(v => v.id === aluno.id);
     if(vigente?.nome) nome = vigente.nome;
-    await gerarCertificadoPdf(cert, historico, String(nome).trim());
+    const graduacao = await graduacaoDiploma(sb, aluno.id);
+    await gerarCertificadoPdf(cert, historico, String(nome).trim(), graduacao);
     msg.textContent = "Diploma de " + aluno.nome_completo + " baixado. Abra o PDF para imprimir.";
     msg.style.color = "#009C37";
   }catch(e){
