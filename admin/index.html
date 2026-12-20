@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Painel do Administrador — Curso de Formação de Faixas Pretas FIKARJ</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <style>
   :root{
     --azul:#00AFEF;
@@ -419,8 +420,10 @@
     <section class="painel" id="tab-progresso">
       <div class="card">
         <h3>Progresso dos alunos (aulas assistidas)</h3>
+        <p style="font-size:13px;color:#555;margin-top:-4px;">Para quem concluiu o curso, o botão <strong>Diploma</strong> baixa o mesmo diploma em PDF que o aluno recebe, pronto para imprimir.</p>
+        <p id="diplomaAdminMsg" class="msg"></p>
         <table>
-          <thead><tr><th>Aluno</th><th>Aulas assistidas</th><th>Total de aulas</th><th>Status do certificado</th></tr></thead>
+          <thead><tr><th>Aluno</th><th>Aulas assistidas</th><th>Total de aulas</th><th>Status do certificado</th><th>Diploma</th></tr></thead>
           <tbody id="listaProgresso"></tbody>
         </table>
       </div>
@@ -457,6 +460,7 @@
 </div>
 
 <script src="../notas-curso.js"></script>
+<script src="../diploma-curso.js"></script>
 <script>
 const SUPABASE_URL = "https://jhvbpssigakvhjfjqazc.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpodmJwc3NpZ2FrdmhqZmpxYXpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3OTU5MjcsImV4cCI6MjEwODM3MTkyN30.aDf6xB7B9XfPL49ZLCXi9PdDiKOPt4T_Anjxw98oyRE";
@@ -1613,10 +1617,44 @@ async function carregarProgresso(){
     const statusHtml = cert?.status === "concluido"
       ? '<span class="tag tag-aprovado">Concluído</span>'
       : `<span class="tag tag-pendente">Em andamento</span> <small style="color:#777;">(${cert?.aulas_pendentes ?? "?"} aula(s), ${cert?.tarefas_pendentes ?? "?"} tarefa(s), ${cert?.avaliacoes_pendentes ?? "?"} avaliação(ões) pendentes)</small>`;
-    tr.innerHTML = `<td>${escapeHtml(aluno.nome_completo)}</td><td>${count || 0}</td><td>${totalAulas || 0}</td><td>${statusHtml}</td>`;
+    // mesma regra da tela do aluno para liberar o diploma
+    const podeDiploma = cert?.status === "concluido" && cert.aulas_pendentes === 0 && cert.avaliacoes_pendentes === 0;
+    const diplomaHtml = podeDiploma ? `<button class="btn btn-verde btnDiplomaAdmin" data-aluno="${aluno.id}">Diploma</button>` : "";
+    tr.innerHTML = `<td>${escapeHtml(aluno.nome_completo)}</td><td>${count || 0}</td><td>${totalAulas || 0}</td><td>${statusHtml}</td><td>${diplomaHtml}</td>`;
     tbody.appendChild(tr);
   }
 }
+
+// Diploma de um aluno, gerado pelo admin (mesmo PDF da tela do aluno)
+document.getElementById("listaProgresso").addEventListener("click", async (ev) => {
+  const btn = ev.target.closest && ev.target.closest(".btnDiplomaAdmin");
+  if(!btn) return;
+  const msg = document.getElementById("diplomaAdminMsg");
+  const aluno = alunosCache.find(a => a.id === btn.dataset.aluno);
+  if(!aluno) return;
+  btn.disabled = true;
+  msg.textContent = "Gerando o diploma de " + aluno.nome_completo + "...";
+  msg.style.color = "#555";
+  try{
+    const { data: certRows, error: certErro } = await sb.rpc("curso_calcular_certificado", { p_aluno_id: aluno.id });
+    const cert = (certRows && certRows[0]) || null;
+    if(certErro || !cert || cert.status !== "concluido") throw new Error("Certificado indisponível");
+    const historico = await montarHistoricoDiploma(sb, aluno.id);
+    // mesmo nome que aparece para o aluno (cadastro de atletas, se houver)
+    let nome = aluno.nome_completo;
+    const { data: vigentes } = await sb.rpc("curso_cadastro_vigente_fikarj");
+    const vigente = (vigentes || []).find(v => v.id === aluno.id);
+    if(vigente?.nome) nome = vigente.nome;
+    await gerarCertificadoPdf(cert, historico, String(nome).trim());
+    msg.textContent = "Diploma de " + aluno.nome_completo + " baixado. Abra o PDF para imprimir.";
+    msg.style.color = "#009C37";
+  }catch(e){
+    msg.textContent = "Não foi possível gerar o diploma de " + aluno.nome_completo + " com o histórico completo.";
+    msg.style.color = "#b00020";
+  }finally{
+    btn.disabled = false;
+  }
+});
 
 // ---------- NOTA COM 2 CASAS ----------
 function parseNotaBr(txt){
