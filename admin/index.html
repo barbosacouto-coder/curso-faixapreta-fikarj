@@ -460,7 +460,7 @@
 </div>
 
 <script src="../notas-curso.js"></script>
-<script src="../diploma-curso.js"></script>
+<script src="../diploma-curso.js?v=registros1"></script>
 <script>
 const SUPABASE_URL = "https://jhvbpssigakvhjfjqazc.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpodmJwc3NpZ2FrdmhqZmpxYXpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3OTU5MjcsImV4cCI6MjEwODM3MTkyN30.aDf6xB7B9XfPL49ZLCXi9PdDiKOPt4T_Anjxw98oyRE";
@@ -1640,17 +1640,12 @@ document.getElementById("listaProgresso").addEventListener("click", async (ev) =
     const cert = (certRows && certRows[0]) || null;
     if(certErro || !cert || cert.status !== "concluido") throw new Error("Certificado indisponível");
     const historico = await montarHistoricoDiploma(sb, aluno.id);
-    // mesmo nome que aparece para o aluno (cadastro de atletas, se houver)
-    let nome = aluno.nome_completo;
-    const { data: vigentes } = await sb.rpc("curso_cadastro_vigente_fikarj");
-    const vigente = (vigentes || []).find(v => v.id === aluno.id);
-    if(vigente?.nome) nome = vigente.nome;
-    const graduacao = await graduacaoDiploma(sb, aluno.id);
-    await gerarCertificadoPdf(cert, historico, String(nome).trim(), graduacao);
+    const dados = await identificacaoDiploma(sb, aluno.id);
+    await gerarCertificadoPdf(cert, historico, dados);
     msg.textContent = "Diploma de " + aluno.nome_completo + " baixado. Abra o PDF para imprimir.";
     msg.style.color = "#009C37";
   }catch(e){
-    msg.textContent = "Não foi possível gerar o diploma de " + aluno.nome_completo + " com o histórico completo.";
+    msg.textContent = "Não foi possível gerar o diploma de " + aluno.nome_completo + " com os dados cadastrais e o histórico completos.";
     msg.style.color = "#b00020";
   }finally{
     btn.disabled = false;

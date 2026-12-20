@@ -195,7 +195,7 @@
 </div>
 
 <script src="../notas-curso.js"></script>
-<script src="../diploma-curso.js"></script>
+<script src="../diploma-curso.js?v=registros1"></script>
 <script>
 const SUPABASE_URL = "https://jhvbpssigakvhjfjqazc.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpodmJwc3NpZ2FrdmhqZmpxYXpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3OTU5MjcsImV4cCI6MjEwODM3MTkyN30.aDf6xB7B9XfPL49ZLCXi9PdDiKOPt4T_Anjxw98oyRE";
@@ -1137,11 +1137,10 @@ async function carregarProgresso(){
       btn.disabled = true;
       try {
         const historico = await montarHistoricoDiploma(sb, alunoId);
-        const nome = document.getElementById("nomeAluno").textContent.replace(/^Olá, /, "").trim();
-        const graduacao = await graduacaoDiploma(sb, alunoId);
-        await gerarCertificadoPdf(cert, historico, nome, graduacao);
+        const dados = await identificacaoDiploma(sb, alunoId);
+        await gerarCertificadoPdf(cert, historico, dados);
       } catch {
-        certEl.textContent = "Não foi possível gerar o PDF com o histórico completo. Tente novamente.";
+        certEl.textContent = "Não foi possível gerar o PDF com os dados cadastrais e o histórico completos. Tente novamente.";
         certEl.style.color = "#777";
       } finally {
         btn.disabled = false;
