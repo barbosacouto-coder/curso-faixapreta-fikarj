@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FIKARJ · Dashboard Comparativo de Exames de Faixa Preta &amp; Dan (1º ao 5º)</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0b1120;
+  --card: #111827;
+  --card2: #172033;
+  --border: #26344d;
+  --text: #e8eef7;
+  --muted: #94a3b8;
+  --accent: #00afef;
+  --gold: #f59e0b;
+  --green: #10b981;
+  --red: #ef4444;
+  --radius: 14px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: radial-gradient(circle at top right, #0f2942 0%, var(--bg) 52%);
+  color: var(--text);
+  line-height: 1.5;
+  min-height: 100vh;
+}
+.container { max-width: 1280px; margin: 0 auto; padding: 18px 16px 48px; }
+header.hero {
+  background: linear-gradient(135deg, #0f172a 0%, #0f2f4d 55%, #1e293b 100%);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 12px 28px rgba(0,0,0,.35);
+}
+.hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.brand { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.logos { display: flex; align-items: center; gap: 8px; }
+.logos img { height: 46px; width: 46px; object-fit: contain; border-radius: 10px; background: rgba(255,255,255,.94); padding: 3px; }
+.brand h1 { font-size: clamp(20px, 3vw, 28px); font-weight: 800; letter-spacing: -.3px; }
+.brand p { color: #cbd5e1; font-size: 13px; margin-top: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 650;
+  border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.08);
+  color: var(--text); cursor: pointer; text-decoration: none; transition: all .15s;
+}
+.btn:hover { background: rgba(0,175,239,.22); border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: #051320; border-color: var(--accent); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
+.kpi {
+  background: rgba(11,17,32,.55); border: 1px solid rgba(255,255,255,.09);
+  border-radius: 12px; padding: 10px 12px; text-align: center;
+}
+.kpi strong { display: block; font-size: 21px; color: var(--accent); }
+.kpi span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.filters-bar {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 12px; margin-bottom: 14px;
+}
+.filters-bar input, .filters-bar select {
+  flex: 1 1 180px; background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px; font-size: 13px;
+}
+.dan-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.dan-pill {
+  padding: 7px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+  border: 1px solid var(--border); background: var(--bg); color: var(--muted);
+  cursor: pointer; transition: all .15s;
+}
+.dan-pill.active { background: var(--gold); color: #111827; border-color: var(--gold); }
+nav.tabs {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 8px; margin-bottom: 16px;
+  position: sticky; top: 8px; z-index: 30; backdrop-filter: blur(8px);
+}
+nav.tabs button {
+  flex: 1 1 140px; border: 1px solid transparent; background: transparent;
+  color: var(--muted); padding: 9px 12px; border-radius: 10px;
+  font-size: 13px; font-weight: 650; cursor: pointer; transition: all .15s;
+}
+nav.tabs button:hover { color: var(--text); background: rgba(255,255,255,.05); }
+nav.tabs button.active { background: var(--accent); color: #051320; border-color: var(--accent); }
+section.panel { display: none; }
+section.panel.active { display: block; animation: fade .18s ease; }
+@keyframes fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+.charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.box {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; margin-bottom: 16px;
+}
+.box h2 { font-size: 17px; color: #fff; margin-bottom: 8px; }
+.box p.sub { font-size: 12.5px; color: var(--muted); margin-bottom: 12px; }
+.chart-wrap { position: relative; height: 290px; width: 100%; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12.8px; }
+th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { background: rgba(0,175,239,.12); color: #e0f2fe; font-weight: 700; white-space: nowrap; }
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); color: #e2e8f0;
+}
+.badge.green { background: rgba(16,185,129,.16); color: #6ee7b7; border-color: rgba(16,185,129,.4); }
+.badge.gold { background: rgba(245,158,11,.16); color: #fcd34d; border-color: rgba(245,158,11,.4); }
+.badge.red { background: rgba(239,68,68,.16); color: #fca5a5; border-color: rgba(239,68,68,.4); }
+.badge.blue { background: rgba(59,130,246,.16); color: #93c5fd; border-color: rgba(59,130,246,.4); }
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+.entity-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 15px; display: flex; flex-direction: column; gap: 8px;
+}
+.entity-card h3 { font-size: 15.5px; color: #fff; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.row-info { background: rgba(11,17,32,.48); border: 1px solid rgba(255,255,255,.06); border-radius: 10px; padding: 9px 10px; font-size: 12.6px; display: grid; gap: 5px; }
+.row-info strong { color: var(--gold); }
+.compare-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.compare-picker select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 9px; padding: 9px 10px; font-size: 13px; }
+.edit-input {
+  width: 100%; background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; font-size: 12px;
+}
+.toast {
+  position: fixed; bottom: 20px; right: 20px; background: var(--green); color: #052e16;
+  padding: 10px 16px; border-radius: 10px; font-weight: 700; font-size: 13px;
+  box-shadow: 0 10px 25px rgba(0,0,0,.4); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 99;
+}
+.toast.show { opacity: 1; }
+a.src-link { color: #7dd3fc; text-decoration: none; font-weight: 600; }
+a.src-link:hover { text-decoration: underline; }
+footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 28px; }
+@media print {
+  body { background: #fff; color: #000; }
+  nav.tabs, .filters-bar, .actions, .compare-picker, .toast { display: none !important; }
+  section.panel { display: block !important; }
+  .box, .entity-card { background: #fff; border: 1px solid #ccc; color: #000; break-inside: avoid; }
+  th, td, .row-info { color: #111; background: #fff; }
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  #fikarjAdminGate {
+    position: fixed; inset: 0; z-index: 9999;
+    background: #0f172a;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px; font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  }
+  #fikarjAdminGate .gate-card {
+    width: 100%; max-width: 390px;
+    background: #ffffff; color: #1a1a1a;
+    border-radius: 12px; padding: 28px;
+    box-shadow: 0 12px 32px rgba(0,0,0,.35);
+    border-top: 5px solid #00AFEF;
+  }
+  #fikarjAdminGate h2 { margin: 0 0 6px; font-size: 18px; color: #111827; }
+  #fikarjAdminGate p { margin: 0 0 14px; font-size: 13px; color: #4b5563; line-height: 1.45; }
+  #fikarjAdminGate label { display: block; font-size: 13px; margin: 12px 0 4px; color: #374151; font-weight: 500; }
+  #fikarjAdminGate input {
+    width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 6px;
+    font-size: 14px; box-sizing: border-box;
+  }
+  #fikarjAdminGate button {
+    margin-top: 18px; width: 100%; padding: 11px;
+    background: #00AFEF; color: #fff; border: none; border-radius: 6px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  #fikarjAdminGate button:hover { filter: brightness(0.95); }
+  #fikarjAdminGate .gate-err { color: #BC002D; font-size: 13px; margin-top: 10px; min-height: 18px; }
+  #fikarjAdminGate .gate-back {
+    display: inline-block; margin-top: 12px; font-size: 12px; color: #0284c7; text-decoration: none;
+  }
+  #fikarjAdminBar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    background: #1a1a1a; color: #fff; padding: 8px 18px;
+    border-bottom: 3px solid #00AFEF;
+    font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif; font-size: 13px;
+  }
+  #fikarjAdminBar a {
+    color: #ffffff; text-decoration: none; background: #00AFEF;
+    padding: 5px 12px; border-radius: 6px; font-weight: 600; font-size: 12px;
+  }
+  #fikarjAdminBar .bar-right { display: flex; align-items: center; gap: 10px; }
+  #fikarjAdminBar button {
+    background: #BC002D; color: #fff; border: none;
+    padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
+  }
+  @media print { #fikarjAdminGate, #fikarjAdminBar { display: none !important; } }
+</style>
+</head>
+<body>
+<div id="fikarjAdminGate">
+  <div class="gate-card">
+    <h2>Área Restrita — Diretoria Técnica</h2>
+    <p>Dashboard Comparativo de Exames de Faixa Preta (Dan) — acesso exclusivo para administradores ativos da FIKARJ.</p>
+    <div id="gateChecking" style="font-size:13px;color:#0284c7;">Verificando sessão administrativa…</div>
+    <div id="gateForm" style="display:none;">
+      <label for="gateEmail">E-mail</label>
+      <input id="gateEmail" type="email" autocomplete="username" />
+      <label for="gateSenha">Senha</label>
+      <input id="gateSenha" type="password" autocomplete="current-password" />
+      <button id="gateLoginBtn" type="button">Entrar</button>
+      <div id="gateErro" class="gate-err"></div>
+      <a class="gate-back" href="./index.html">← Voltar ao Painel do Administrador</a>
+    </div>
+  </div>
+</div>
+
+<div id="fikarjProtectedApp" style="display:none;">
+  <div id="fikarjAdminBar">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <a href="./index.html">← Painel Admin</a>
+      <span style="opacity:.85;">Área restrita · Benchmarking Técnico de Exames de Dan</span>
+    </div>
+    <div class="bar-right">
+      <span id="gateAdminNome" style="opacity:.85;font-size:12px;"></span>
+      <button id="gateLogoutBtn" type="button">Sair</button>
+    </div>
+  </div>
+
+<div class="container">
+  <header class="hero">
+    <div class="hero-top">
+      <div class="brand">
+        <div class="logos">
+          <img src="data:image/jpeg;base64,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" alt="WKA">
+          <img src="data:image/jpeg;base64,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" alt="CNKB">
+          <img src="data:image/jpeg;base64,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" alt="FIKARJ">
+        </div>
+        <div>
+          <h1>Dashboard Comparativo · Exames de Faixa Preta &amp; Dan</h1>
+          <p>FIKARJ — Referência oficial (1º ao 5º Dan) das principais escolas e federações do Brasil e do mundo (data-base: 22/12/2026)</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn primary" type="button" id="copyFikarjBtn">Copiar Proposta FIKARJ</button>
+        <button class="btn" type="button" id="printBtn">Imprimir / Salvar PDF</button>
+      </div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><strong>13</strong><span>Entidades Oficiais</span></div>
+      <div class="kpi"><strong>5</strong><span>Estilos + Multiestilo</span></div>
+      <div class="kpi"><strong>1º–5º</strong><span>Graus Dan Auditados</span></div>
+      <div class="kpi"><strong id="kpiAge">12–18</strong><span>Idade Mín. 1º Dan</span></div>
+      <div class="kpi"><strong id="kpiAdherence">60%</strong><span>Checks FIKARJ Concluídos</span></div>
+    </div>
+  </header>
+
+  <div class="filters-bar">
+    <input type="text" id="globalSearch" placeholder="Buscar entidade, kata (ex.: Kanku, Sanchin, Junro), Bunkai ou regra...">
+    <select id="styleFilter">
+      <option value="">Todos os estilos / federações</option>
+      <option value="Multiestilo / Federação">Multiestilo / Federação (CBK, WKF, WUKF)</option>
+      <option value="Shotokan">Shotokan (JKA, JKS, ISKF)</option>
+      <option value="Goju-Ryu">Goju-Ryu (JKF Gojukai, IKGA, OGKK)</option>
+      <option value="Wado-Ryu">Wado-Ryu (JKF Wadokai, WIKF)</option>
+      <option value="Shito-Ryu">Shito-Ryu (Shito-Kai)</option>
+      <option value="Kyokushin">Kyokushin (WKO / IKO / IFK)</option>
+    </select>
+    <div class="dan-pills" id="danPills">
+      <button class="dan-pill active" type="button" data-dan="1">1º Dan</button>
+      <button class="dan-pill" type="button" data-dan="2">2º Dan</button>
+      <button class="dan-pill" type="button" data-dan="3">3º Dan</button>
+      <button class="dan-pill" type="button" data-dan="4">4º Dan</button>
+      <button class="dan-pill" type="button" data-dan="5">5º Dan</button>
+    </div>
+  </div>
+
+  <nav class="tabs" id="mainTabs">
+    <button class="active" type="button" data-tab="overview">Visão Geral &amp; Gráficos</button>
+    <button type="button" data-tab="compare">Comparativo Lado a Lado</button>
+    <button type="button" data-tab="bydan">Por Grau (<span id="danTabLabel">1º Dan</span>)</button>
+    <button type="button" data-tab="fikarj">Adequação FIKARJ</button>
+    <button type="button" data-tab="sources">Armadilhas &amp; Fontes</button>
+  </nav>
+
+  <section class="panel active" id="panel-overview">
+    <div class="charts-grid">
+      <div class="box">
+        <h2>Idade Mínima Publicada — <span id="chartAgeDan">1º Dan</span></h2>
+        <p class="sub">Somente entidades com idade mínima divulgada publicamente nas fontes oficiais.</p>
+        <div class="chart-wrap"><canvas id="ageChart"></canvas></div>
+      </div>
+      <div class="box">
+        <h2>Carência Mínima no Grau Anterior (anos) — <span id="chartTimeDan">1º Dan</span></h2>
+        <p class="sub">Intervalo mínimo obrigatório exigido antes de prestar o exame do Dan selecionado.</p>
+        <div class="chart-wrap"><canvas id="timeChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>Matriz Rápida de Critérios Estruturais (13 Entidades)</h2>
+      <p class="sub">Visão executiva de exigência de Bunkai, Prova Teórica/Q&amp;A, Armas/Idori, Condicionamento/Tameshiwari e papel da entidade.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Entidade</th>
+              <th>Estilo / Escopo</th>
+              <th>Papel</th>
+              <th>Bunkai</th>
+              <th>Teoria / Q&amp;A</th>
+              <th>Armas / Idori</th>
+              <th>Físico / Tameshiwari</th>
+            </tr>
+          </thead>
+          <tbody id="matrixBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-compare">
+    <div class="box">
+      <h2>Comparativo Simétrico Lado a Lado — <span id="cmpDanLabel">1º Dan</span></h2>
+      <p class="sub">Selecione até 4 entidades abaixo para comparar ponto a ponto com o programa da FIKARJ.</p>
+      <div class="compare-picker" id="comparePicker">
+        <select id="cmp0"></select>
+        <select id="cmp1"></select>
+        <select id="cmp2"></select>
+        <select id="cmp3"></select>
+      </div>
+      <div class="table-wrap">
+        <table id="compareTable"></table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-bydan">
+    <div class="box">
+      <h2>Detalhamento Técnico — <span id="cardsDanLabel">1º Dan</span></h2>
+      <p class="sub" id="cardsCountLabel">Exibindo 13 entidades</p>
+    </div>
+    <div class="cards-grid" id="danCardsGrid"></div>
+  </section>
+
+  <section class="panel" id="panel-fikarj">
+    <div class="box">
+      <h2>Matriz de Adequação — Programa Oficial FIKARJ (Editável)</h2>
+      <p class="sub">Ajuste os campos abaixo conforme as decisões da Diretoria Técnica da FIKARJ. Marque cada grau como "Revisado" para acompanhar a adequação frente à CBK, WKF e escolas tradicionais. Alterações ficam salvas localmente no navegador.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Grau</th>
+              <th>Idade Mín.</th>
+              <th>Carência</th>
+              <th>Kihon</th>
+              <th>Kata</th>
+              <th>Bunkai</th>
+              <th>Kumite</th>
+              <th>Teoria / Memorial</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="fikarjBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-sources">
+    <div class="box">
+      <h2>Diferenças Críticas e Armadilhas Práticas de Equivalência</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Entidade</th><th>Regra / Armadilha que mais gera confusão no Brasil</th><th>Fontes Oficiais Verificadas</th></tr></thead>
+          <tbody id="sourcesBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    FIKARJ — Federação Interestilos de Karate do Rio de Janeiro · Painel comparativo gerado em 22/12/2026 com base em regulamentos e documentos oficiais públicos.
+  </footer>
+</div>
+<div class="toast" id="toast">Copiado!</div>
+
+<script>
+const APP_DATA = {"entities": [{"id": "cbk", "acronym": "CBK", "name": "Confederação Brasileira de Karate", "style": "Multiestilo / Federação", "styles_covered": "Shotokan, Goju-Ryu, Wado-Ryu, Shito-Ryu (+ Shorin-Ryu nos estados)", "hq": "Brasil (filiada à WKF)", "role": "Exame Nacional / Autorização Estadual", "color": "#10b981", "flags": {"bunkai": "Obrigatório (desde 1º Dan)", "theory": "Memorial CBK / Oral 5º Dan (est.)", "weapons": "Não", "physical": "Não", "homologationOnly": false}, "philosophy": "Sistema federativo esportivo/olímpico brasileiro filiado à WKF. Descentraliza exames para Federações Estaduais com autorização prévia da CBK e exige Bunkai em praticamente todos os katas apresentados, além de Memorial CBK nos processos formais.", "traps": "CBK art. 189/191 permite 1º Dan aos 12 anos (mas a WKF exige 15 para homologar). Em contrapartida, nos graus intermediários (2º Dan: 20 anos; 4º Dan: 29; 5º Dan: 35) a CBK é mais rígida que a WKF (17, 24 e 29).", "sources": [{"label": "CBK Regulamentos", "url": "https://www.karatedobrasil.com/regulamentos"}, {"label": "CBK Exames de Faixa Preta", "url": "https://www.karatedobrasil.com/exames-de-faixa-preta"}, {"label": "FPK/CBK 2026 (Wado-Ryu)", "url": "https://fpk.com.br/exame/2026/wadoryu-2026.pdf"}], "ranks": {"1": {"age": "12 anos completos (CBK art. 189/191)", "ageNum": 12, "time": "12 meses no 1º Kyu", "timeNum": 1, "kihon": "12 itens (Sanbon Zuki, Age/Uchi/Soto/Shuto/Gedan + Ren Geri e sequência de 4 chutes).", "kata": "1 kata básico + 1 Tekki (Shodan–Sandan) + 1 superior (ex.: Kanku-Dai/Jion; Seipai/Saifa; Sanchin/Bassai Dai; Seisan/Chinto), todos com Bunkai.", "kumite": "Jiyu Ippon Kumite, Jiyu Kumite ou Shiai Kumite (critério da banca). Bunkai obrigatório.", "theory": "Memorial CBK exigido no processo de autorização; prova escrita nacional não detalhada publicamente."}, "2": {"age": "20 anos (CBK art. 189/191)", "ageNum": 20, "time": "2 anos no 1º Dan", "timeNum": 2, "kihon": "Todo Kihon de Shodan + Mae Geri/Sanbon Zuki e Uchi Uke/Gyaku Zuki/Mae Geri.", "kata": "1 básico sorteado + Tekki Nidan e Sandan + 2 katas superiores de livre escolha (com Bunkai).", "kumite": "Jiyu Ippon (com Nague Waza), Jiyu Kumite ou Kumite esportivo / Yakusoku Kumite.", "theory": "Memorial CBK / critério interno estadual."}, "3": {"age": "23 anos (CBK art. 189/191)", "ageNum": 23, "time": "3 anos no 2º Dan", "timeNum": 3, "kihon": "Mesmo programa de 2º Dan.", "kata": "1 básico sorteado + 3 katas superiores de livre escolha (com Bunkai).", "kumite": "Jiyu Ippon (com Nague Waza), Jiyu Kumite ou Shiai/Esportivo.", "theory": "Memorial CBK / critério interno estadual."}, "4": {"age": "29 anos (CBK art. 189/191)", "ageNum": 29, "time": "4 anos no 3º Dan", "timeNum": 4, "kihon": "Todo Kihon 1º–3º Dan + 3 sequências avançadas de chutes duplos na mesma perna + Uraken/Kentsui/Shuto.", "kata": "4 katas superiores de livre escolha (com Bunkai).", "kumite": "Jiyu Ippon, Jiyu ou Shiai Kumite (critério da banca).", "theory": "Memorial CBK / perguntas gerais conforme estado."}, "5": {"age": "35 anos (CBK art. 189/191)", "ageNum": 35, "time": "5 anos no 4º Dan", "timeNum": 5, "kihon": "Mesmo programa de 4º Dan (CBK 2015).", "kata": "Não divulgado publicamente / critério interno na versão atual online da CBK.", "kumite": "Critério da banca (Jiyu Ippon, Jiyu ou Shiai).", "theory": "Exame oral com perguntas gerais (ex.: FPK 2026) + Memorial CBK."}}}, {"id": "wkf", "acronym": "WKF", "name": "World Karate Federation", "style": "Multiestilo / Federação", "styles_covered": "Todos os estilos oficiais via Federações Nacionais (NFs)", "hq": "Madri, Espanha", "role": "Homologação Global (sem exame técnico próprio)", "color": "#3b82f6", "flags": {"bunkai": "Definido pela NF", "theory": "Carta formal + taxa NF", "weapons": "Não", "physical": "Não", "homologationOnly": true}, "philosophy": "Não aplica exames práticos de Kihon, Kata ou Kumite (1º–7º Dan). Homologa graus concedidos pelas Federações Nacionais (no Brasil, CBK) mediante carta do presidente da NF, taxa e respeito às idades/carências mínimas. Não homologa graus honoríficos.", "traps": "Erro clássico no Brasil: achar que 'certificado WKF' implica exame aplicado diretamente pela WKF. Na prática é homologação documental — e exige idade mínima de 15 anos para 1º Dan.", "sources": [{"label": "WKF Dan Grade Regulation (espelho)", "url": "https://kampsport.no/wp-content/uploads/2015/07/6292060.pdf"}], "ranks": {"1": {"age": "15 anos", "ageNum": 15, "time": "3 anos de treino total", "timeNum": 3, "kihon": "Não aplicável (definido pela Federação Nacional / NF).", "kata": "Não aplicável (definido pela Federação Nacional / NF).", "kumite": "Não aplicável (definido pela Federação Nacional / NF).", "theory": "Aplicação formal da NF + taxa de homologação + dados civis completos."}, "2": {"age": "17 anos", "ageNum": 17, "time": "2 anos após 1º Dan", "timeNum": 2, "kihon": "Definido pela NF.", "kata": "Definido pela NF.", "kumite": "Definido pela NF.", "theory": "Homologação documental via NF."}, "3": {"age": "20 anos", "ageNum": 20, "time": "3 anos após 2º Dan", "timeNum": 3, "kihon": "Definido pela NF.", "kata": "Definido pela NF.", "kumite": "Definido pela NF.", "theory": "Homologação documental via NF."}, "4": {"age": "24 anos", "ageNum": 24, "time": "4 anos após 3º Dan", "timeNum": 4, "kihon": "Definido pela NF.", "kata": "Definido pela NF.", "kumite": "Definido pela NF.", "theory": "Homologação documental via NF."}, "5": {"age": "29 anos", "ageNum": 29, "time": "5 anos após 4º Dan", "timeNum": 5, "kihon": "Definido pela NF.", "kata": "Definido pela NF.", "kumite": "Definido pela NF.", "theory": "Homologação documental via NF."}}}, {"id": "wukf", "acronym": "WUKF", "name": "World Union of Karate-Do Federations", "style": "Multiestilo / Federação", "styles_covered": "Interestilos (Shotokan, Shito-Ryu, Goju-Ryu, Wado-Ryu e outros)", "hq": "Herstal, Bélgica", "role": "Homologação Interestilos & Registro Global", "color": "#06b6d4", "flags": {"bunkai": "Delegado à afiliada", "theory": "Homologação €100 + regras Coach", "weapons": "Não", "physical": "Não", "homologationOnly": true}, "philosophy": "Federação guarda-chuva interestilos que preserva a autonomia técnica das confederações afiliadas (ex.: CBKI no Brasil). Mantém o Registro Global de Faixas Pretas (5.234+ registros), homologa graus (€100 + Passaporte WUKF €15) e usa o Dan como pré-requisito para técnicos/árbitros.", "traps": "Não existe 'exame técnico global único da WUKF'. Para padronizar exames interestilos no Brasil, deve-se adotar o currículo da confederação nacional/federação estadual (ex.: FIKARJ/CBKI) e das matrizes de cada estilo.", "sources": [{"label": "WUKF Fees (Dan Homologation)", "url": "https://www.wukf-karate.org/fees/"}, {"label": "WUKF Black Belt Register", "url": "https://www.wukf-karate.org/black-belts/"}], "ranks": {"1": {"age": "Não divulgado publicamente / critério interno (delegado à afiliada)", "ageNum": null, "time": "Delegado à afiliada", "timeNum": null, "kihon": "Delegado ao estilo/federação afiliada.", "kata": "Delegado ao estilo/federação afiliada.", "kumite": "Delegado ao estilo/federação afiliada.", "theory": "Homologação €100 + Passaporte €15; nível inicial Coach (2 anos exp. + webinar 80%)."}, "2": {"age": "Não divulgado publicamente / critério interno", "ageNum": null, "time": "Delegado à afiliada", "timeNum": null, "kihon": "Delegado ao estilo/federação afiliada.", "kata": "Delegado ao estilo/federação afiliada.", "kumite": "Delegado ao estilo/federação afiliada.", "theory": "Homologação WUKF: €100."}, "3": {"age": "Não divulgado publicamente / critério interno", "ageNum": null, "time": "Delegado à afiliada", "timeNum": null, "kihon": "Delegado ao estilo/federação afiliada.", "kata": "Delegado ao estilo/federação afiliada.", "kumite": "Delegado ao estilo/federação afiliada.", "theory": "Homologação €100; pré-requisito Coach nível 2 (4 torneios + 90% regras)."}, "4": {"age": "Não divulgado publicamente / critério interno", "ageNum": null, "time": "Delegado à afiliada", "timeNum": null, "kihon": "Delegado ao estilo/federação afiliada.", "kata": "Delegado ao estilo/federação afiliada.", "kumite": "Delegado ao estilo/federação afiliada.", "theory": "Homologação €100; pré-requisito Coach nível 3 (8 torneios + 95% regras)."}, "5": {"age": "Não divulgado publicamente / critério interno", "ageNum": null, "time": "Delegado à afiliada", "timeNum": null, "kihon": "Delegado ao estilo/federação afiliada.", "kata": "Delegado ao estilo/federação afiliada.", "kumite": "Delegado ao estilo/federação afiliada.", "theory": "Homologação €100; pré-requisito Coach nível 4 (12 torneios + 100% regras)."}}}, {"id": "jka", "acronym": "JKA", "name": "Japan Karate Association", "style": "Shotokan", "styles_covered": "Shotokan Tradicional (Funakoshi / Nakayama)", "hq": "Tóquio, Japão", "role": "Banca Tradicional Centralizada", "color": "#ef4444", "flags": {"bunkai": "Não exige (Q&A verbal 3º–5º Dan)", "theory": "Q&A (3º–5º Dan) · Relatório (6º+)", "weapons": "Não", "physical": "Não", "homologationOnly": false}, "philosophy": "Padrão rigoroso de 10 Kyu / 10 Dan focado em execução técnica pura (kime, postura, forma, espírito). 4º e 5º Dan fora do Japão só podem ser avaliados por instrutores enviados pela HQ de Tóquio. Maiores de 60 anos podem optar por Jiyu Ippon no lugar de Jiyu Kumite.", "traps": "Não há Bunkai coreografado no exame. A conversão de Dan externo exige exame prático + pagamento retroativo de TODOS os Dans anteriores, podendo resultar em rebaixamento técnico.", "sources": [{"label": "JKA Official Dan Ranking", "url": "https://www.jka.or.jp/en/about-jka/dan-ranking/"}, {"label": "JKA Exam PDF (2017)", "url": "https://www.jka.or.jp/wp/wp-content/uploads/2017/06/b98c5e1514acc9fe91bbbc4b2fcb79f2.pdf"}], "ranks": {"1": {"age": "Não divulgado publicamente na tabela HQ", "ageNum": null, "time": "1 ano após 1º Kyu", "timeNum": 1, "kihon": "Idou Kihon completo: Sanbon Renzuki, Age/Soto/Uchi/Shuto Uke + Mae, Mawashi, Yoko Keage e Kekomi.", "kata": "Escolha entre Bassai Dai, Kanku Dai, Enpi ou Jion.", "kumite": "Jiyu Ippon Kumite (Jodan/Chudan Junzuki, Mae, Yoko Kekomi, Mawashi).", "theory": "Sem prova escrita ou Q&A no 1º Dan."}, "2": {"age": "Não divulgado publicamente na tabela HQ", "ageNum": null, "time": "1 ano após 1º Dan", "timeNum": 1, "kihon": "Idou Kihon intermediário incluindo Age+Soto no mesmo braço e Mawashi+Uraken+Gyaku.", "kata": "Tokui Kata (favorito do candidato).", "kumite": "Jiyu Kumite (60+: opção Jiyu Ippon).", "theory": "Sem prova escrita ou Q&A no 2º Dan."}, "3": {"age": "18 anos ou mais", "ageNum": 18, "time": "2 anos após 2º Dan", "timeNum": 2, "kihon": "Idou Kihon em kamae livre (inclui Mae+Yoko Kekomi+Ushiro mesma perna).", "kata": "Tokui Kata + Q&A verbal.", "kumite": "Jiyu Kumite (60+: opção Jiyu Ippon).", "theory": "Sessão de Perguntas e Respostas (Q&A) sobre o kata."}, "4": {"age": "Não divulgado publicamente na tabela HQ", "ageNum": null, "time": "3 anos após 3º Dan", "timeNum": 3, "kihon": "Idou Kihon em kamae livre (inclui Kizami+Sanbon, Mae+Jun+Gyaku, Kizami Mawashi+Yoko+Gyaku).", "kata": "Tokui Kata + Q&A (PDF 2017 inclui Heian–Tekki Nidan sorteado).", "kumite": "Jiyu Kumite (60+: opção Jiyu Ippon).", "theory": "Q&A obrigatório. Banca: HQ Tóquio ou instrutores HQ em visita."}, "5": {"age": "Não divulgado publicamente na tabela HQ", "ageNum": null, "time": "4 anos após 4º Dan", "timeNum": 4, "kihon": "Idou Kihon em kamae livre (inclui Mae+Yoko+Mawashi+Gyaku).", "kata": "2 katas: (1) Heian Shodan–Tekki Sandan (banca) + (2) Tokui Kata (ambos com Q&A).", "kumite": "Jiyu Kumite (60+: opção Jiyu Ippon).", "theory": "Q&A obrigatório sobre ambos os katas. (Relatório escrito exigido a partir do 6º Dan)."}}}, {"id": "jks", "acronym": "JKS", "name": "Japan Karate Shoto Federation", "style": "Shotokan", "styles_covered": "Shotokan (Tetsuhiko Asai / Masao Kagawa — incl. Junro Kata)", "hq": "Tóquio, Japão", "role": "Banca Técnica de Estilo (HQ + Filiais)", "color": "#f97316", "flags": {"bunkai": "Não exigido como bloco fixo", "theory": "Relatório no 4º Dan (se s/ kumite)", "weapons": "Não", "physical": "Não", "homologationOnly": false}, "philosophy": "Integra os 5 katas Junro (criados por Tetsuhiko Asai) ao currículo oficial Shotokan. Combinações exigem Nekoashi-dachi, Ura Mawashi-geri, Yose-ashi e ida em 3 tempos / volta em 1 tempo contínuo.", "traps": "Candidatos vindos de outras linhagens Shotokan ou interestilos são pegos de surpresa pelos 5 katas Junro obrigatórios e pelo detalhe de Yose-ashi no Shodan.", "sources": [{"label": "JKS England Shodan", "url": "https://www.jksengland.com/Syllabus-Shodan"}, {"label": "JKS England Nidan–Yondan", "url": "https://www.jksengland.com/Dan-Grading-Details"}, {"label": "JKS NZ Syllabus", "url": "https://shotokan.net.nz/shotokan-syllabus/"}], "ranks": {"1": {"age": "Não divulgado no HQ (filiais UK variam)", "ageNum": null, "time": "Não divulgado no HQ (~4–6 anos treino)", "timeNum": null, "kihon": "9 combinações incl. Nekoashi Gedan Barai, Ura Mawashi/Gyaku e Yose-ashi obrigatório.", "kata": "Tokui (Bassai-Dai, Kanku-Dai, Enpi ou Jion) + Shitei (Heian 1–5, Tekki Shodan ou Junro 1–5).", "kumite": "Jiyu Ippon Kumite (6 ataques) + Jiyu Kumite.", "theory": "Checklist enviado com 2 semanas de antecedência."}, "2": {"age": "Não divulgado no HQ", "ageNum": null, "time": "2 anos após 1º Dan (ref. filial UK)", "timeNum": 2, "kihon": "Jiyu-na-kamae: ida 3 tempos / volta 1 tempo contínuo + recuos em 45° + 4 chutes mesma perna.", "kata": "Tokui livre + Shitei (Bassai-Dai, Kanku-Dai, Enpi, Jion, Hangetsu ou Junro).", "kumite": "Jiyu Kumite.", "theory": "Cópia eletrônica do certificado de Shodan."}, "3": {"age": "Não divulgado no HQ", "ageNum": null, "time": "3 anos após 2º Dan (ref. filial UK)", "timeNum": 3, "kihon": "Não listado separadamente (domínio geral avaliado).", "kata": "Tokui livre + Shitei (inclui Gankaku, Jitte e Junro).", "kumite": "Jiyu Kumite.", "theory": "Histórico oficial e certificados anteriores."}, "4": {"age": "Não divulgado no HQ", "ageNum": null, "time": "Critério interno / revisão HQ Japão", "timeNum": null, "kihon": "Não listado separadamente.", "kata": "Tokui livre + Shitei: todos os katas Shotokan e todos os Junro Kata.", "kumite": "Jiyu Kumite (relatório escrito substituto apenas se impedimento físico).", "theory": "Revisão HQ Japão; relatório de Karate se dispensado de luta."}, "5": {"age": "Não divulgado no HQ", "ageNum": null, "time": "Critério interno (Shihan HQ Japão)", "timeNum": null, "kihon": "Não divulgado publicamente / critério interno.", "kata": "Não divulgado publicamente / critério interno.", "kumite": "Não divulgado publicamente / critério interno.", "theory": "Exame exclusivo com Shihan da HQ japonesa (ex.: Masao Kagawa) + serviço à arte."}}}, {"id": "iskf", "acronym": "ISKF", "name": "International Shotokan Karate Federation", "style": "Shotokan", "styles_covered": "Shotokan Tradicional (Teruyuki Okazaki)", "hq": "Filadélfia, EUA", "role": "Banca Técnica Internacional", "color": "#f59e0b", "flags": {"bunkai": "Aplicação exigida 2º/3º Dan", "theory": "Diretrizes escritas + Master Camp 5º", "weapons": "Não", "physical": "Não", "homologationOnly": false}, "philosophy": "Separa Adult Dan (18+) e Youth Dan (9–17 anos). Avaliação explícita de estabilidade, kime, ritmo, foco e espírito. Diferencial humanizado: candidatos acima de 45 anos podem substituir Jiyu Kumite por defesa pessoal.", "traps": "A partir do 5º Dan, o exame só pode ocorrer em Evento Internacional, Torneio Nacional ou Master Camp oficial da ISKF. Protetor bucal e luvas obrigatórios no Kumite.", "sources": [{"label": "ISKF Exam Guidelines", "url": "https://www.iskf.com/exam-guidelines.html"}], "ranks": {"1": {"age": "18+ anos (Adulto) | 9–17 (Youth)", "ageNum": 18, "time": "3–6 meses após 3º–1º Kyu (1 ano Youth)", "timeNum": 0.5, "kihon": "Sanbon Zuki, Age/Ude/Shuto Uke + chutes Mae, Mawashi, Yoko Keage/Kekomi e 2 chutes mesma perna. (Opcional: Pencil Test).", "kata": "2 katas (1 entre Bassai Dai, Kanku Dai, Jion, Empi + 1 designado/equipe).", "kumite": "Jiyu Ippon Kumite com controle e distância (protetor bucal e luvas).", "theory": "Foco em forma, kime e velocidade."}, "2": {"age": "18+ anos (critério ISKF)", "ageNum": 18, "time": "Não detalhado no snippet público ISKF", "timeNum": null, "kihon": "Progressão de Kihon Shotokan (foco em forma, kime, velocidade e aplicação).", "kata": "Tokui / Shitei conforme Dan Exam Guidelines PDF.", "kumite": "Jiyu Kumite (45+: opção defesa pessoal).", "theory": "Avaliação inclui aplicação prática."}, "3": {"age": "Adulto (22+ p/ exame juiz)", "ageNum": 22, "time": "Não detalhado no snippet público ISKF", "timeNum": null, "kihon": "Combinações avançadas (forma, kime, velocidade, ritmo e aplicação).", "kata": "Tokui / Shitei conforme Dan Exam Guidelines PDF.", "kumite": "Jiyu Kumite (45+: opção defesa pessoal).", "theory": "Critério de ritmo e aplicação avaliado."}, "4": {"age": "Adulto", "ageNum": null, "time": "Não detalhado no snippet público ISKF", "timeNum": null, "kihon": "Não divulgado publicamente no resumo HTML.", "kata": "Não divulgado publicamente no resumo HTML.", "kumite": "Jiyu Kumite (45+: opção defesa pessoal).", "theory": "Exame regional/nacional."}, "5": {"age": "Adulto", "ageNum": null, "time": "Não detalhado no snippet público ISKF", "timeNum": null, "kihon": "Não divulgado publicamente no resumo HTML.", "kata": "Não divulgado publicamente no resumo HTML.", "kumite": "Jiyu Kumite (45+: opção defesa pessoal).", "theory": "Exclusivo em Evento Internacional, Nacional ou Master Camp oficial ISKF."}}}, {"id": "jkf_goju", "acronym": "JKF Gojukai", "name": "Japan Karatedo Federation Gojukai", "style": "Goju-Ryu", "styles_covered": "Goju-Ryu Japonês (Chojun Miyagi / JKF)", "hq": "Tóquio, Japão", "role": "Federação Oficial de Estilo (JKF/WKF)", "color": "#14b8a6", "flags": {"bunkai": "Sim (ref. DKV/JKF Goju-Kai)", "theory": "Sem prova escrita pública", "weapons": "Não", "physical": "Junbi/Hojo Undo (afiliados)", "homologationOnly": false}, "philosophy": "Preserva os 12 katas clássicos de Chojun Miyagi (sem os 10 Taikyoku da IKGA) buscando harmonia entre Ki, Soku e Tai (energia, respiração e corpo). Filiais avaliam 1º–3º Dan; distritos 4º–5º Dan; sede nacional 6º–8º Dan.", "traps": "Sanchin é obrigatório em TODOS os graus (e Tensho a partir do 2º Dan). Muitos confundem dupla certificação (ex.: Seiwakai + JKF Gojukai) — taxas e listas adicionais variam ligeiramente.", "sources": [{"label": "JKF Gojukai Official", "url": "https://www.karatedo.co.jp/gojukai/english/e-schedule.html"}, {"label": "Seiwakai / JKF Gojukai Seminar 2023", "url": "http://www.gojuryu.it/documenti/Seminari_2023/Seminar%20Sesimbra%202023%20v3_3en%20final.pdf"}], "ranks": {"1": {"age": "Não divulgado no PDF internacional", "ageNum": null, "time": "Ref. Yushukan: 9 meses / 50 aulas no 1º Kyu (330 totais)", "timeNum": 0.75, "kihon": "Kihon estacionário + Ido Geiko (+ Junbi/Hojo Undo em afiliados).", "kata": "Sanchin, Gekisai Dai Ichi/Ni e Saifa. (DKV adiciona Tensho e Seipai).", "kumite": "3 rounds Goju-Ryu Jiyu Kumite (bloqueio/contra-ataque rigorosos). DKV inclui Bunkai.", "theory": "Sem prova escrita pública. Taxa ref. 2023: ¥5.000 exame + ¥5.000 cert."}, "2": {"age": "Não divulgado no PDF internacional", "ageNum": null, "time": "Ref. Yushukan: 2 anos / 100 aulas após Shodan", "timeNum": 2, "kihon": "Não listado separadamente na ficha internacional.", "kata": "Sanchin, Tensho e Seiyunchin. (DKV inclui Seisan).", "kumite": "3 rounds Goju-Ryu Jiyu Kumite (+ Bunkai na DKV).", "theory": "Taxa ref. 2023: ¥5.000 exame + ¥6.000 cert."}, "3": {"age": "Não divulgado no PDF internacional", "ageNum": null, "time": "Ref. Yushukan: 3 anos / 300 aulas após Nidan", "timeNum": 3, "kihon": "Não listado separadamente na ficha internacional.", "kata": "Sanchin, Tensho e Sanseru. (DKV inclui Kururunfa).", "kumite": "3 rounds Goju-Ryu Jiyu Kumite (+ Bunkai na DKV).", "theory": "Taxa ref. 2023: ¥5.000 exame + ¥7.000 cert."}, "4": {"age": "Não divulgado no PDF internacional", "ageNum": null, "time": "Não divulgado publicamente / critério interno", "timeNum": null, "kihon": "Não divulgado publicamente.", "kata": "Sanchin, Tensho e Shisochin. (DKV inclui Suparinpei).", "kumite": "3 rounds Goju-Ryu Jiyu Kumite (+ Bunkai na DKV).", "theory": "Exame distrital. Taxa ref. 2023: ¥10.000 + ¥15.000."}, "5": {"age": "Não divulgado no PDF internacional", "ageNum": null, "time": "Não divulgado publicamente / critério interno", "timeNum": null, "kihon": "Não divulgado publicamente.", "kata": "Sanchin, Tensho e Seipai. (DKV +1 kata indicado pela banca).", "kumite": "3 rounds Goju-Ryu Jiyu Kumite (+ Bunkai na DKV).", "theory": "Exame distrital. Taxa ref. 2023: ¥10.000 + ¥20.000."}}}, {"id": "ikga", "acronym": "IKGA", "name": "International Karatedo Gojukai Association", "style": "Goju-Ryu", "styles_covered": "Goju-Kai (Gogen Yamaguchi / Goshi Yamaguchi)", "hq": "Tóquio, Japão", "role": "Associação Internacional de Linhagem", "color": "#059669", "flags": {"bunkai": "Sim (Katabunkai/Bunkaikata)", "theory": "Perguntas orais / Seminário Shihan", "weapons": "Não", "physical": "Flexões, abdominais, burpees", "homologationOnly": false}, "philosophy": "Classifica graus Dan em transmissões tradicionais: Shoden (1º–2º), Chūden (3º–4º), Okuden (5º–6º) e Kuden (7º). Incorpora os 10 katas Taikyoku exclusivos de Gogen Yamaguchi e cultiva Ritsuzen em Sanchin e Tensho.", "traps": "Frequentemente confundida com a JKF Gojukai, mas possui certificados, katas curriculares (Taikyoku, Sanshu, Tokutei) e calendário próprios. Tokutei-gata são restritos a Shihan (5º Dan+).", "sources": [{"label": "IKGA Dan Levels", "url": "https://www.gojukan.org/04curric/c11_danlevel.htm"}, {"label": "IKGA Grading & Testing", "url": "https://www.gojukan.org/03students/b07_grading.htm"}], "ranks": {"1": {"age": "Não divulgado na matriz (Kyu Sênior: 16+)", "ageNum": null, "time": "Afiliado: mín. 48 aulas de 1h no 1º Kyu", "timeNum": null, "kihon": "7 formas básicas + Kihon Ido + Shiho Ido + teste físico.", "kata": "Bloco Shoden (1º–2º): 10 Taikyoku, Gekisai 1–2, Sanchin, Tensho, Saifa, Seinchin, Sanseiru.", "kumite": "Kihon/Yakusoku/Jiyu/Shiai Kumite + Bunkaikata.", "theory": "Exame Nacional; perguntas orais sobre Karate-dō e Dojo Kun."}, "2": {"age": "Não divulgado na matriz", "ageNum": null, "time": "2 anos após Shodan (afiliado)", "timeNum": 2, "kihon": "Avançado + teste físico.", "kata": "Bloco Shoden (1º–2º): Sanchin, Tensho, Saifa, Seinchin, Sanseiru.", "kumite": "Yakusoku, Jiyu e Bunkaikata Kumite.", "theory": "Certificado subscrito pelo Honbu Dojo no Japão."}, "3": {"age": "Não divulgado na matriz", "ageNum": null, "time": "Por convite / critério interno", "timeNum": null, "kihon": "Não divulgado publicamente.", "kata": "Bloco Chūden (3º–4º): adiciona Seisan, Shisochin, Seipai e Kururunfa.", "kumite": "Não divulgado publicamente.", "theory": "Nível Chūden."}, "4": {"age": "Não divulgado na matriz", "ageNum": null, "time": "Não divulgado publicamente", "timeNum": null, "kihon": "Não divulgado publicamente.", "kata": "Bloco Chūden (3º–4º): Seisan, Shisochin, Seipai, Kururunfa.", "kumite": "Não divulgado publicamente.", "theory": "Nível Chūden."}, "5": {"age": "Não divulgado na matriz", "ageNum": null, "time": "Não divulgado publicamente", "timeNum": null, "kihon": "Não divulgado publicamente.", "kata": "Bloco Okuden (5º–6º): introduz Suparinpei. Tokutei-gata exclusivos de Shihan.", "kumite": "Não divulgado publicamente.", "theory": "Seminários obrigatórios de Shihan (5º Dan+)."}}}, {"id": "ogkk", "acronym": "OGKK", "name": "Okinawa Goju-Ryu Karate-do Kyokai", "style": "Goju-Ryu", "styles_covered": "Goju-Ryu Tradicional de Okinawa (Jundokan / Eiichi Miyazato)", "hq": "Okinawa, Japão (c/ Shibu no Brasil - SP)", "role": "Matriz Tradicional de Okinawa", "color": "#0d9488", "flags": {"bunkai": "Obrigatório (Irikumi + Randori)", "theory": "Prova teórica escrita (Shibu)", "weapons": "Não", "physical": "Hojo Undo obrigatório", "homologationOnly": false}, "philosophy": "'Sanchin é Goju, e Goju é Sanchin.' Exige Hojo Undo (condicionamento tradicional de Okinawa), Kihon, Bunkai, Randori/Irikumi e prova teórica escrita em gasshukus anuais Yudansha supervisionados por mestres de Okinawa.", "traps": "Não publica grade global fechada por Dan em acesso aberto — a seleção de katas é rigorosamente supervisionada pelo Shihan credenciado de Okinawa no dia do exame.", "sources": [{"label": "OGKK World Dojos", "url": "https://ogkk.okinawa/dojo/world"}, {"label": "OGKK Annual Yudansha Grading 2026", "url": "https://www.gojuryu-southerncape.co.za/index.php/2026/10/19/kenkyukai-gashuku-and-annual-yudansha-grading/"}], "ranks": {"1": {"age": "Não divulgado publicamente / critério interno", "ageNum": null, "time": "Não divulgado publicamente / critério interno", "timeNum": null, "kihon": "Kihon tradicional + Hojo Undo obrigatório.", "kata": "Catálogo OGKK (Sanchin Dai Ichi/Ni, Tensho, Gekisai 1–2, Kaishu). Seleção por banca.", "kumite": "Randori, Irikumi e Bunkai dos katas avaliados.", "theory": "Prova teórica escrita (ref. Shibu 2026). Taxa Europa: €100."}, "2": {"age": "Não divulgado publicamente", "ageNum": null, "time": "Não divulgado publicamente", "timeNum": null, "kihon": "Kihon + Hojo Undo.", "kata": "Critério interno / supervisão Okinawa.", "kumite": "Randori, Irikumi e Bunkai.", "theory": "Prova teórica escrita. Taxa Europa: €200."}, "3": {"age": "Não divulgado publicamente", "ageNum": null, "time": "Não divulgado publicamente", "timeNum": null, "kihon": "Kihon + Hojo Undo.", "kata": "Critério interno / supervisão Okinawa.", "kumite": "Randori, Irikumi e Bunkai.", "theory": "Prova teórica escrita."}, "4": {"age": "Não divulgado publicamente", "ageNum": null, "time": "Não divulgado publicamente", "timeNum": null, "kihon": "Critério interno (banca Shihan).", "kata": "Critério interno / supervisão Okinawa.", "kumite": "Critério interno.", "theory": "Exame em seminário regional oficial com Shihan (ex.: Hanshi 9º Dan)."}, "5": {"age": "Não divulgado publicamente", "ageNum": null, "time": "Não divulgado publicamente", "timeNum": null, "kihon": "Critério interno (Okinawa).", "kata": "Critério interno (Okinawa).", "kumite": "Critério interno.", "theory": "Critério interno da sede em Okinawa."}}}, {"id": "jkf_wado", "acronym": "JKF Wadokai", "name": "Japan Karatedo Federation Wadokai", "style": "Wado-Ryu", "styles_covered": "Wado-Ryu (JKF / Hironori Otsuka)", "hq": "Tóquio, Japão", "role": "Federação Oficial de Estilo (JKF/WKF)", "color": "#00afef", "flags": {"bunkai": "Kihon Kumite obrigatório", "theory": "Critério interno Honbu", "weapons": "Não no reg. público", "physical": "Não", "homologationOnly": false}, "philosophy": "Separa Dan Prático (exame presencial) de Dan Recomendado (vedando mais de 2 graus consecutivos por recomendação). Define bancas rigorosas por nível e títulos tradicionais (Renshi 4º+, Kyoshi 6º+, Hanshi 8º+).", "traps": "O detalhamento técnico oficial de 4º e 5º Dan do Honbu não é publicado em inglês; referências públicas vêm de afiliadas oficiais europeias (ex.: Danish Wadokai 2024).", "sources": [{"label": "WADO-KAI Overseas Regulations (2025)", "url": "https://www.karatedo.co.jp/wado/english/regulations/index.html"}, {"label": "Danish Wadokai Syllabus 2024", "url": "https://usercontent.one/wp/wadokai.dk/wp-content/uploads/2024/02/Danish-Wadokai-syllabus-2024.pdf?media=1700573913"}], "ranks": {"1": {"age": "Não espec. p/ Practical Dan", "ageNum": null, "time": "1º Kyu (Rec.: 3+ anos prática)", "timeNum": 1, "kihon": "Ido Kihon 1: Junzuki (+ keri).", "kata": "Pinan Yondan + Kushanku.", "kumite": "Kihon Kumite Ipponme (nº 1) + 2 à escolha; Jiyu Kumite 3 × 1,5 min.", "theory": "Banca: mín. 3 examinadores 3º Kyu."}, "2": {"age": "Não espec. p/ Practical Dan", "ageNum": null, "time": "1+ ano Practical Shodan (Rec.: 3+)", "timeNum": 1, "kihon": "Ido Kihon 1–2 (Junzuki, Gyakuzuki + keri).", "kata": "Pinan Godan + Naihanchi.", "kumite": "Kihon Kumite nº 1 + à escolha; Jiyu Kumite 3 × 1,5 min.", "theory": "Banca: ≥ 1 exam. 2º Kyu + 2 de 3º Kyu."}, "3": {"age": "≥ 19 anos", "ageNum": 19, "time": "1+ ano Practical Nidan (Rec.: 3+)", "timeNum": 1, "kihon": "Ido Kihon 1–3 (+ Junzuki tsukkomi + keri).", "kata": "Seishan ou Chinto (sorteado) + 1 kata Wadokai (sem Pinan).", "kumite": "Kihon Kumite nº 1 + à escolha; Jiyu Kumite 3 × 1,5 min.", "theory": "Banca: ≥ 1 exam. 2º Kyu + 3 de 3º Kyu."}, "4": {"age": "≥ 25 anos", "ageNum": 25, "time": "1+ ano Practical Sandan (Rec.: 4+)", "timeNum": 1, "kihon": "Ido Kihon 1–4 (+ Gyakuzuki tsukkomi + keri).", "kata": "Não divulgado publicamente (Honbu).", "kumite": "Não divulgado publicamente (Honbu).", "theory": "Banca: ≥ 1 exam. 1º Kyu + 3 de 2º Kyu. Elegível Renshi (2+ anos, ≥ 35)."}, "5": {"age": "≥ 30 anos", "ageNum": 30, "time": "2+ anos Practical Yondan (Rec.: 5+)", "timeNum": 2, "kihon": "Ido Kihon 1–5 (+ Tobikomizuki).", "kata": "Não divulgado publicamente (Honbu).", "kumite": "Não divulgado publicamente (Honbu).", "theory": "Banca: ≥ 1 exam. 1º Kyu + 3 de 2º Kyu."}}}, {"id": "wikf", "acronym": "WIKF", "name": "Wado International Karate-Do Federation", "style": "Wado-Ryu", "styles_covered": "Wado-Ryu (Tatsuo Suzuki)", "hq": "Canadá / Origem Japão", "role": "Federação Internacional de Linhagem", "color": "#0284c7", "flags": {"bunkai": "Ohyo + Kihon Gumite", "theory": "Prova escrita em TODOS os Dans", "weapons": "Tanto Dori (2º+), Idori (3º+), Tachi Dori (4º+)", "physical": "Não", "homologationOnly": false}, "philosophy": "Preserva integralmente o currículo clássico japonês de jujutsu/karate de Otsuka e Tatsuo Suzuki: exige prova escrita (caneta e papel) em TODOS os graus, além de Tanto Dori (faca), Idori (seiza) e Tachi Dori (espada).", "traps": "Junior Dan (1º e 2º) tem versão reduzida e NÃO equivale automaticamente ao Senior Dan para avançar — o candidato precisa refazer o exame sênior completo.", "sources": [{"label": "WIKF Dan Grading Syllabus (PDF)", "url": "http://wikf.com/downloads/Dan%20Grading%20Syllabus%202017.pdf"}], "ranks": {"1": {"age": "Junior (versão reduzida) / Adulto", "ageNum": null, "time": "9 meses como 1º Kyu", "timeNum": 0.75, "kihon": "8 técnicas Tsuki & Keri + 3 Renraku Waza.", "kata": "Naihanchi + Seishan.", "kumite": "Sanbon Gumite + Ohyo (1&3) + Kihon Gumite (2&4) + Jiyu Kumite.", "theory": "Prova escrita obrigatória (caneta e papel)."}, "2": {"age": "Junior (reduzido) / Adulto", "ageNum": null, "time": "18 meses como Shodan", "timeNum": 1.5, "kihon": "Mesmas 8 técnicas + 3 Renraku Waza.", "kata": "Seishan + Niseishi + Pinan sorteado.", "kumite": "Sanbon + Ohyo (7&8) + Kihon (6&7) + Tanto Dori (1&3) + Jiyu.", "theory": "Prova escrita obrigatória + defesa contra faca (Tanto Dori)."}, "3": {"age": "Adulto (Sênior obrigatório)", "ageNum": 18, "time": "3 anos como Nidan", "timeNum": 3, "kihon": "Mesmas 8 técnicas + 3 Renraku Waza.", "kata": "Seishan + Bassai + Pinan sorteado.", "kumite": "Sanbon (último grau) + Ohyo (4&8) + Kihon (5&10) + Tanto Dori (4&8) + Idori (3) + Jiyu.", "theory": "Prova escrita obrigatória + Idori (ajoelhado)."}, "4": {"age": "Adulto (Sênior)", "ageNum": null, "time": "4 anos como Sandan", "timeNum": 4, "kihon": "Mesmas 8 técnicas + 3 Renraku Waza.", "kata": "Jion + 1 avançado + Pinan sorteado.", "kumite": "Sem Sanbon. Ohyo (2) + Kihon (2) + Tanto Dori (5&6) + Idori (5) + Tachi Dori (1&5) + Jiyu.", "theory": "Prova escrita obrigatória + defesa contra espada (Tachi Dori)."}, "5": {"age": "Adulto (>50: critério Sensei Wicks)", "ageNum": null, "time": "5 anos como Yondan", "timeNum": 5, "kihon": "Mesmas 8 técnicas + 3 Renraku (< 50 anos).", "kata": "2 katas livres + Pinan sorteado.", "kumite": "Sem Sanbon. 2 de cada: Ohyo, Kihon, Tanto Dori, Idori, Tachi Dori + Jiyu.", "theory": "Prova escrita obrigatória."}}}, {"id": "shitokai", "acronym": "Shito-Kai", "name": "Shito-Kai (WSKF / Afiliadas Oficiais)", "style": "Shito-Ryu", "styles_covered": "Shito-Ryu (Kenwa Mabuni — Shuri-te + Naha-te)", "hq": "Osaka, Japão (ref. Druk / Malaysia)", "role": "Referência Curricular de Estilo", "color": "#a855f7", "flags": {"bunkai": "Obrigatório em TODOS os katas compulsórios", "theory": "Critério interno", "weapons": "Não", "physical": "Afiliados (flexões/abdominais)", "homologationOnly": false}, "philosophy": "Une o maior acervo de katas do Karate: cobra simultaneamente formas respiratórias de Naha-te (Sanchin, Tensho) e formas ágeis de Shuri-te (Naifanchin, Bassai, Koshoukun), com Bunkai obrigatório dos katas compulsórios já no 1º Dan.", "traps": "Regra linear clássica de idade (16/18/21/25/30) e carência (1/2/3/4/5 anos). Atenção: o Menjo de escola afiliada pode ter taxa extra caso deseje chancela WSKF internacional.", "sources": [{"label": "Druk Shito-Kai Dan Resources", "url": "https://drukshitokai.org/dan-resources/"}, {"label": "Shito-Kai Malaysia Syllabus 2020", "url": "https://shitokai-malaysia.com/wp-content/uploads/2020/12/2020_GradingSyllabus-2.pdf"}], "ranks": {"1": {"age": "≥ 16 anos (Shodan-Ho: 12–15)", "ageNum": 16, "time": "1 ano como 1º Kyu", "timeNum": 1, "kihon": "Básicos Shito-Ryu (ref. Malaysia: 20 flexões, 150 abdominais).", "kata": "Básico: Sanchin. Obrig.: Bassai-Dai, Seienchin. Livre: 1 (Jitte, Safifa, Seisan, etc.).", "kumite": "Bunkai obrigatório de Bassai-Dai e Seienchin (+ Ippon/Nihon/Sanbon/Jiyu na Malaysia).", "theory": "Critério interno. Taxa ref. US$ 200."}, "2": {"age": "≥ 18 anos", "ageNum": 18, "time": "2 anos como Shodan", "timeNum": 2, "kihon": "Critério interno.", "kata": "Básico: Tensho. Obrig.: Koshoukun-Dai, Seipai. Livre: 1.", "kumite": "Bunkai obrigatório de Koshoukun-Dai e Seipai.", "theory": "Taxa ref. US$ 200."}, "3": {"age": "≥ 21 anos", "ageNum": 21, "time": "3 anos como Nidan", "timeNum": 3, "kihon": "Critério interno.", "kata": "Básico: Naifanchin Shodan. Obrig.: Koshoukun-Sho, Kururunfa. Livre: 1.", "kumite": "Bunkai obrigatório de Koshoukun-Sho e Kururunfa.", "theory": "Taxa ref. US$ 300. Examinador único (Diretor Técnico)."}, "4": {"age": "≥ 25 anos", "ageNum": 25, "time": "4 anos como Sandan", "timeNum": 4, "kihon": "Critério interno.", "kata": "Básicos: Sanchin, Tensho, Naifanchin Shodan. Obrig.: Nipaipo, Seisan. Livre: 1.", "kumite": "Bunkai obrigatório de Nipaipo e Seisan.", "theory": "Taxa ref. US$ 400."}, "5": {"age": "≥ 30 anos", "ageNum": 30, "time": "5 anos como Yondan", "timeNum": 5, "kihon": "Critério interno.", "kata": "Básicos: Sanchin, Tensho, Naifanchin Shodan. Obrig.: Shisochin, Chinto ou Arakaki Sochin. Livre: 1.", "kumite": "Bunkai obrigatório dos 2 katas compulsórios.", "theory": "Taxa ref. US$ 500."}}}, {"id": "wko_kyo", "acronym": "WKO / Kyokushin", "name": "WKO Shinkyokushinkai (ref. BKOS/EKO)", "style": "Kyokushin", "styles_covered": "Kyokushin Full-Contact (IKO-1 / WKO / IFK)", "hq": "Tóquio, Japão", "role": "Banca Full-Contact Knockdown", "color": "#dc2626", "flags": {"bunkai": "Obrigatório + Defesa Pessoal", "theory": "Primeiros Socorros + Arbitragem (memorial 6º)", "weapons": "Não", "physical": "Tameshiwari + 100/100/50 + 20–30 lutas", "homologationOnly": false}, "philosophy": "Mais exigente fisicamente entre todos os estilos: combina condicionamento extremo (100 agachamentos c/ salto, 100 abdominais, 50 flexões), Tameshiwari (quebramento de tábuas), 20 a 30 lutas consecutivas full-contact, curso de primeiros socorros e atuação como árbitro.", "traps": "4º e 5º Dan exigem presença obrigatória em acampamentos internacionais oficiais (EKO Camp / Black Belt Camp pós-Mundial). Divergência comum entre ramos: duração de round (1 min vs. 2 min) e nº de flexões (50 vs. 100 em Seiken).", "sources": [{"label": "Shinkyokushin Wemmel Syllabus", "url": "https://shinkyokushin-wemmel.be/en/syllabus/"}, {"label": "IFK Kyokushin Gradings", "url": "https://www.ifk-kyokushin.com/blog/category/gradings"}], "ranks": {"1": {"age": "≥ 18 anos", "ageNum": 18, "time": "1 ano após 1º Kyu", "timeNum": 1, "kihon": "Morote/Haito, Kake/Ushiro Mawashi, Sune/Osae Uke + 100 agach./100 abd./50 flexões.", "kata": "Tensho, Saiha e Ura Taikyoku Sono Ichi–San.", "kumite": "20 × 1 min (+10 Mountain Camp) + Bunkai + defesa pessoal (3 ataques).", "theory": "Tameshiwari (Chudan Tsuki, Mae Geri) + primeiros socorros + 3 arbitragens + 1 camp nacional."}, "2": {"age": "≥ 21 anos", "ageNum": 21, "time": "2 anos após Shodan", "timeNum": 2, "kihon": "Toho/Keiko Uchi, chutes voadores (Tobi), Hiji Uke + 100/100/50.", "kata": "Kanku Dai, Gekisai Sho, Seienchin e Ura Pinan Sono Ichi.", "kumite": "20 × 1 min (+10 Mountain Camp) + Bunkai + defesa pessoal (3 ataques).", "theory": "Tameshiwari (+ Shuto Sakotsu Uchi) + primeiros socorros + 1 camp nacional + 1 internacional."}, "3": {"age": "≥ 25 anos", "ageNum": 25, "time": "3 anos líder dojo (senão 5 anos)", "timeNum": 3, "kihon": "Revisão integral + 100/100/50.", "kata": "Seipai, Sushiho, Garyu e Ura Pinan Sono Ni.", "kumite": "30 × 1 min (+10 Mountain Camp) + Bunkai + defesa pessoal (3 ataques aleatórios).", "theory": "2 camps nacionais + 2 internacionais + contribuição nacional + primeiros socorros."}, "4": {"age": "≥ 30 anos", "ageNum": 30, "time": "4 anos após Sandan", "timeNum": 4, "kihon": "Domínio integral + 100/100/50.", "kata": "Todos os katas aprendidos.", "kumite": "Conforme avaliação do Comitê EKO.", "theory": "Exclusivo no EKO Camp oficial + juiz internacional + cartas de recomendação + primeiros socorros."}, "5": {"age": "≥ 40 anos", "ageNum": 40, "time": "5 anos após Yondan", "timeNum": 5, "kihon": "Domínio integral + 100/100/50.", "kata": "Todos os katas aprendidos.", "kumite": "Conforme avaliação do Comitê WKO.", "theory": "Exclusivo no Black Belt Camp pós-Mundial + exposição oral de carreira + maioria dos Branch Chiefs + árbitro B int."}}}], "fikarj": [{"dan": "1º Dan (Shodan)", "age": "15 anos (padrão WKF) / 14+ com ressalva", "time": "12 meses no 1º Kyu", "kihon": "Ido Kihon do estilo + combinações", "kata": "1 básico + 1 intermediário + 1 superior", "bunkai": "Obrigatório no superior", "kumite": "Jiyu Ippon / Shiai / Yakusoku", "theory": "Prova escrita + filosofia Dojo Kun", "ok": true}, {"dan": "2º Dan (Nidan)", "age": "18 anos", "time": "2 anos no 1º Dan", "kihon": "Avançado com transições", "kata": "1 intermediário + 2 superiores", "bunkai": "Obrigatório nos 2 superiores", "kumite": "Jiyu Kumite / Shiai", "theory": "Prova escrita + noções arbitragem", "ok": true}, {"dan": "3º Dan (Sandan)", "age": "21 anos", "time": "3 anos no 2º Dan", "kihon": "Livre / Kamae dinâmico", "kata": "3 superiores do estilo", "bunkai": "Obrigatório + Q&A verbal", "kumite": "Jiyu Kumite + defesa pessoal", "theory": "Relatório pedagógico / curso técnico", "ok": true}, {"dan": "4º Dan (Yondan)", "age": "25 anos", "time": "4 anos no 3º Dan", "kihon": "Domínio integral", "kata": "3–4 superiores (banca sorteia 1)", "bunkai": "Obrigatório + Q&A", "kumite": "Jiyu / defesa pessoal (45+: opç.)", "theory": "Memorial técnico + banca estadual", "ok": false}, {"dan": "5º Dan (Godan)", "age": "30 anos", "time": "5 anos no 4º Dan", "kihon": "Domínio integral", "kata": "2 katas (1 banca + 1 Tokui)", "bunkai": "Explanação completa + Q&A", "kumite": "Avaliação de banca / defesa pessoal", "theory": "Monografia / exposição oral + serviços", "ok": false}]};
+const STORAGE_KEY = "fikarj_dan_plan_v1";
+const DAN_NAMES = {"1":"1º Dan (Shodan)","2":"2º Dan (Nidan)","3":"3º Dan (Sandan)","4":"4º Dan (Yondan)","5":"5º Dan (Godan)"};
+
+let activeDan = "1";
+let ageChart = null;
+let timeChart = null;
+let fikarjPlan = [];
+
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+  fikarjPlan = Array.isArray(saved) && saved.length === 5 ? saved : APP_DATA.fikarj.map(x => ({...x}));
+} catch (e) {
+  fikarjPlan = APP_DATA.fikarj.map(x => ({...x}));
+}
+
+function esc(str) {
+  return String(str == null ? "" : str).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
+}
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+function getFilteredEntities() {
+  const q = document.getElementById("globalSearch").value.trim().toLowerCase();
+  const st = document.getElementById("styleFilter").value;
+  return APP_DATA.entities.filter(e => {
+    if (st && e.style !== st) return false;
+    if (q) {
+      const r = e.ranks[activeDan];
+      const hay = [e.acronym, e.name, e.style, e.styles_covered, e.philosophy, e.traps, r.kihon, r.kata, r.kumite, r.theory].join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderMatrix() {
+  const list = getFilteredEntities();
+  document.getElementById("matrixBody").innerHTML = list.map(e => `
+    <tr>
+      <td><strong style="color:${e.color}">${esc(e.acronym)}</strong><br><span style="color:#94a3b8;font-size:11px;">${esc(e.name)}</span></td>
+      <td>${esc(e.style)}<br><span style="color:#94a3b8;font-size:11px;">${esc(e.hq)}</span></td>
+      <td><span class="badge ${e.flags.homologationOnly ? 'blue' : 'green'}">${e.flags.homologationOnly ? 'Homologação' : 'Exame Técnico'}</span></td>
+      <td>${esc(e.flags.bunkai)}</td>
+      <td>${esc(e.flags.theory)}</td>
+      <td>${esc(e.flags.weapons)}</td>
+      <td>${esc(e.flags.physical)}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="7" style="color:#94a3b8;">Nenhuma entidade encontrada com os filtros atuais.</td></tr>`;
+}
+
+function renderCharts() {
+  const list = getFilteredEntities();
+  document.getElementById("chartAgeDan").textContent = DAN_NAMES[activeDan];
+  document.getElementById("chartTimeDan").textContent = DAN_NAMES[activeDan];
+
+  const ageItems = list.filter(e => e.ranks[activeDan].ageNum != null);
+  const timeItems = list.filter(e => e.ranks[activeDan].timeNum != null);
+
+  if (typeof Chart === "undefined") return;
+
+  if (ageChart) ageChart.destroy();
+  ageChart = new Chart(document.getElementById("ageChart"), {
+    type: "bar",
+    data: {
+      labels: ageItems.map(e => e.acronym),
+      datasets: [{ label: "Idade Mínima (anos)", data: ageItems.map(e => e.ranks[activeDan].ageNum), backgroundColor: ageItems.map(e => e.color), borderRadius: 6 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, max: Math.max(45, ...ageItems.map(e => e.ranks[activeDan].ageNum + 4)), ticks: { color: "#cbd5e1" }, grid: { color: "rgba(255,255,255,.08)" } },
+        x: { ticks: { color: "#e2e8f0" }, grid: { display: false } }
+      }
+    }
+  });
+
+  if (timeChart) timeChart.destroy();
+  timeChart = new Chart(document.getElementById("timeChart"), {
+    type: "bar",
+    data: {
+      labels: timeItems.map(e => e.acronym),
+      datasets: [{ label: "Carência (anos)", data: timeItems.map(e => e.ranks[activeDan].timeNum), backgroundColor: timeItems.map(e => e.color), borderRadius: 6 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, max: 6, ticks: { color: "#cbd5e1" }, grid: { color: "rgba(255,255,255,.08)" } },
+        x: { ticks: { color: "#e2e8f0" }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function initCompareSelects() {
+  const defaults = ["cbk", "wkf", "jka", "jkf_goju"];
+  [0,1,2,3].forEach(idx => {
+    const sel = document.getElementById("cmp" + idx);
+    sel.innerHTML = APP_DATA.entities.map(e => `<option value="${e.id}">${esc(e.acronym)} — ${esc(e.style)}</option>`).join("");
+    sel.value = defaults[idx];
+    sel.addEventListener("change", renderCompare);
+  });
+}
+
+function renderCompare() {
+  document.getElementById("cmpDanLabel").textContent = DAN_NAMES[activeDan];
+  const ids = [0,1,2,3].map(i => document.getElementById("cmp" + i).value);
+  const cols = ids.map(id => APP_DATA.entities.find(e => e.id === id)).filter(Boolean);
+
+  const rows = [
+    ["Estilo / Escopo", e => esc(e.styles_covered)],
+    ["Papel Institucional", e => esc(e.role)],
+    ["Idade Mínima", e => `<strong>${esc(e.ranks[activeDan].age)}</strong>`],
+    ["Carência no Grau Anterior", e => `<strong>${esc(e.ranks[activeDan].time)}</strong>`],
+    ["Kihon", e => esc(e.ranks[activeDan].kihon)],
+    ["Katas Exigidos", e => esc(e.ranks[activeDan].kata)],
+    ["Kumite / Bunkai", e => esc(e.ranks[activeDan].kumite)],
+    ["Teoria / Requisitos Extras", e => esc(e.ranks[activeDan].theory)],
+    ["Armas / Condicionamento", e => `Armas/Idori: ${esc(e.flags.weapons)}<br>Físico: ${esc(e.flags.physical)}`],
+    ["Armadilha / Observação", e => esc(e.traps)]
+  ];
+
+  const thead = `<thead><tr><th style="width:170px;">Critério</th>${cols.map(c => `<th style="border-top:3px solid ${c.color}">${esc(c.acronym)}<br><span style="font-weight:400;font-size:11px;color:#cbd5e1;">${esc(c.name)}</span></th>`).join("")}</tr></thead>`;
+  const tbody = `<tbody>${rows.map(([label, fn]) => `<tr><td><strong>${label}</strong></td>${cols.map(c => `<td>${fn(c)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  document.getElementById("compareTable").innerHTML = thead + tbody;
+}
+
+function renderByDan() {
+  const list = getFilteredEntities();
+  document.getElementById("cardsDanLabel").textContent = DAN_NAMES[activeDan];
+  document.getElementById("danTabLabel").textContent = activeDan + "º Dan";
+  document.getElementById("cardsCountLabel").textContent = `Exibindo ${list.length} de ${APP_DATA.entities.length} entidades`;
+
+  document.getElementById("danCardsGrid").innerHTML = list.map(e => {
+    const r = e.ranks[activeDan];
+    return `
+      <article class="entity-card" style="border-top:3px solid ${e.color}">
+        <h3><span>${esc(e.acronym)} — ${esc(e.style)}</span><span class="badge ${e.flags.homologationOnly ? 'blue' : 'green'}">${e.flags.homologationOnly ? 'Homolog.' : 'Exame'}</span></h3>
+        <div style="font-size:12px;color:#94a3b8;">${esc(e.name)} · ${esc(e.hq)}</div>
+        <div class="row-info">
+          <div><strong>Idade Mín.:</strong> ${esc(r.age)}</div>
+          <div><strong>Carência:</strong> ${esc(r.time)}</div>
+          <div><strong>Kihon:</strong> ${esc(r.kihon)}</div>
+          <div><strong>Kata:</strong> ${esc(r.kata)}</div>
+          <div><strong>Kumite / Bunkai:</strong> ${esc(r.kumite)}</div>
+          <div><strong>Teoria / Extra:</strong> ${esc(r.theory)}</div>
+        </div>
+      </article>
+    `;
+  }).join("") || `<div class="box"><p style="color:#94a3b8;">Nenhuma entidade encontrada.</p></div>`;
+}
+
+function saveFikarj() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fikarjPlan)); } catch (e) {}
+  const done = fikarjPlan.filter(x => x.ok).length;
+  document.getElementById("kpiAdherence").textContent = Math.round((done / 5) * 100) + "%";
+}
+
+function renderFikarj() {
+  const tbody = document.getElementById("fikarjBody");
+  tbody.innerHTML = fikarjPlan.map((row, idx) => `
+    <tr>
+      <td><strong>${esc(row.dan)}</strong></td>
+      <td><input class="edit-input" data-i="${idx}" data-k="age" value="${esc(row.age)}"></td>
+      <td><input class="edit-input" data-i="${idx}" data-k="time" value="${esc(row.time)}"></td>
+      <td><input class="edit-input" data-i="${idx}" data-k="kihon" value="${esc(row.kihon)}"></td>
+      <td><input class="edit-input" data-i="${idx}" data-k="kata" value="${esc(row.kata)}"></td>
+      <td><input class="edit-input" data-i="${idx}" data-k="bunkai" value="${esc(row.bunkai)}"></td>
+      <td><input class="edit-input" data-i="${idx}" data-k="kumite" value="${esc(row.kumite)}"></td>
+      <td><input class="edit-input" data-i="${idx}" data-k="theory" value="${esc(row.theory)}"></td>
+      <td style="text-align:center;"><button type="button" class="badge ${row.ok ? 'green' : 'gold'}" data-toggle="${idx}" style="cursor:pointer;">${row.ok ? 'Revisado' : 'Pendente'}</button></td>
+    </tr>
+  `).join("");
+
+  tbody.querySelectorAll("input.edit-input").forEach(inp => {
+    inp.addEventListener("input", () => {
+      fikarjPlan[Number(inp.dataset.i)][inp.dataset.k] = inp.value;
+      saveFikarj();
+    });
+  });
+  tbody.querySelectorAll("button[data-toggle]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const i = Number(btn.dataset.toggle);
+      fikarjPlan[i].ok = !fikarjPlan[i].ok;
+      saveFikarj();
+      renderFikarj();
+    });
+  });
+  saveFikarj();
+}
+
+function renderSources() {
+  document.getElementById("sourcesBody").innerHTML = APP_DATA.entities.map(e => `
+    <tr>
+      <td><strong style="color:${e.color}">${esc(e.acronym)}</strong><br><span style="color:#94a3b8;font-size:11px;">${esc(e.style)}</span></td>
+      <td>${esc(e.traps)}</td>
+      <td>${e.sources.map(s => `<div><a class="src-link" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)} ↗</a></div>`).join("")}</td>
+    </tr>
+  `).join("");
+}
+
+function renderAll() {
+  renderMatrix();
+  renderCharts();
+  renderCompare();
+  renderByDan();
+}
+
+document.querySelectorAll("#mainTabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#mainTabs button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll("section.panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+    if (btn.dataset.tab === "overview") renderCharts();
+  });
+});
+
+document.querySelectorAll("#danPills button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#danPills button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeDan = btn.dataset.dan;
+    renderAll();
+  });
+});
+
+document.getElementById("globalSearch").addEventListener("input", renderAll);
+document.getElementById("styleFilter").addEventListener("change", renderAll);
+document.getElementById("printBtn").addEventListener("click", () => window.print());
+document.getElementById("copyFikarjBtn").addEventListener("click", () => {
+  const lines = ["*FIKARJ · Proposta de Adequação — Exames de Dan (1º ao 5º Dan)*", ""];
+  fikarjPlan.forEach(r => {
+    lines.push(`*${r.dan}* [${r.ok ? "Revisado" : "Pendente"}]`);
+    lines.push(`• Idade: ${r.age} | Carência: ${r.time}`);
+    lines.push(`• Kihon: ${r.kihon} | Kata: ${r.kata}`);
+    lines.push(`• Bunkai: ${r.bunkai} | Kumite: ${r.kumite}`);
+    lines.push(`• Teoria/Memorial: ${r.theory}`);
+    lines.push("");
+  });
+  const txt = lines.join("\n");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => showToast("Proposta FIKARJ copiada!"));
+  } else {
+    const ta = document.createElement("textarea");
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); document.body.removeChild(ta);
+    showToast("Proposta FIKARJ copiada!");
+  }
+});
+
+initCompareSelects();
+renderFikarj();
+renderSources();
+renderAll();
+</script>
+
+<script>
+(function(){
+  const SUPABASE_URL = "https://jhvbpssigakvhjfjqazc.supabase.co";
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpodmJwc3NpZ2FrdmhqZmpxYXpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3OTU5MjcsImV4cCI6MjEwODM3MTkyN30.aDf6xB7B9XfPL49ZLCXi9PdDiKOPt4T_Anjxw98oyRE";
+  const sbGate = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const gate = document.getElementById("fikarjAdminGate");
+  const checking = document.getElementById("gateChecking");
+  const form = document.getElementById("gateForm");
+  const erroEl = document.getElementById("gateErro");
+  const app = document.getElementById("fikarjProtectedApp");
+  const nomeEl = document.getElementById("gateAdminNome");
+
+  function liberar(perfil){
+    nomeEl.textContent = "Admin: " + (perfil.nome_completo || "");
+    gate.style.display = "none";
+    app.style.display = "block";
+    window.dispatchEvent(new Event("resize"));
+  }
+
+  function mostrarLogin(msg){
+    checking.style.display = "none";
+    form.style.display = "block";
+    app.style.display = "none";
+    gate.style.display = "flex";
+    if (msg) erroEl.textContent = msg;
+  }
+
+  async function validarAdmin(userId){
+    const { data: perfil, error } = await sbGate
+      .from("curso_perfis")
+      .select("nome_completo, role, ativo")
+      .eq("id", userId)
+      .single();
+    if (error || !perfil || perfil.role !== "admin" || !perfil.ativo) return null;
+    return perfil;
+  }
+
+  async function checarSessao(){
+    try {
+      const { data: { session } } = await sbGate.auth.getSession();
+      if (!session || !session.user) { mostrarLogin(""); return; }
+      const perfil = await validarAdmin(session.user.id);
+      if (!perfil) {
+        await sbGate.auth.signOut();
+        mostrarLogin("Esta conta não tem acesso de administrador ao curso.");
+        return;
+      }
+      liberar(perfil);
+    } catch (e) {
+      mostrarLogin("");
+    }
+  }
+
+  async function entrar(){
+    const email = document.getElementById("gateEmail").value.trim();
+    const senha = document.getElementById("gateSenha").value;
+    erroEl.textContent = "";
+    if (!email || !senha) { erroEl.textContent = "Preencha e-mail e senha."; return; }
+    const { data, error } = await sbGate.auth.signInWithPassword({ email, password: senha });
+    if (error) { erroEl.textContent = "E-mail ou senha incorretos."; return; }
+    const perfil = await validarAdmin(data.user.id);
+    if (!perfil) {
+      await sbGate.auth.signOut();
+      erroEl.textContent = "Esta conta não tem acesso de administrador ao curso.";
+      return;
+    }
+    liberar(perfil);
+  }
+
+  document.getElementById("gateLoginBtn").addEventListener("click", entrar);
+  document.getElementById("gateSenha").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") entrar();
+  });
+  document.getElementById("gateLogoutBtn").addEventListener("click", async () => {
+    await sbGate.auth.signOut();
+    location.reload();
+  });
+
+  checarSessao();
+})();
+</script>
+</div>
+</body>
+</html>
