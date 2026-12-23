@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FIKARJ · Painel Técnico Wado-Ryu (和道流)</title>
+<style>
+:root {
+  --bg: #0b1120;
+  --card: #111827;
+  --card2: #172033;
+  --border: #25334d;
+  --text: #e5ecf6;
+  --muted: #93a4be;
+  --accent: #00afef;
+  --gold: #f59e0b;
+  --red: #dc2626;
+  --green: #10b981;
+  --radius: 14px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: radial-gradient(circle at top right, #0f2942 0%, var(--bg) 55%);
+  color: var(--text);
+  line-height: 1.55;
+  min-height: 100vh;
+}
+.container { max-width: 1220px; margin: 0 auto; padding: 18px 16px 48px; }
+header.hero {
+  background: linear-gradient(135deg, #0f172a 0%, #0f3047 55%, #1e293b 100%);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.35);
+}
+.hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.logos { display: flex; align-items: center; gap: 10px; }
+.logos img { height: 48px; width: 48px; object-fit: contain; border-radius: 10px; background: rgba(255,255,255,.06); padding: 3px; border: 1px solid rgba(255,255,255,.12); }
+.hero-title h1 { font-size: clamp(22px, 3.2vw, 31px); font-weight: 800; letter-spacing: -.3px; }
+.hero-title .kanji { color: var(--gold); font-weight: 700; margin-left: 8px; }
+.hero-title p { color: var(--muted); font-size: 13.5px; margin-top: 3px; }
+.nav-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.nav-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 13px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 600; text-decoration: none;
+  color: var(--text); background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.14); cursor: pointer;
+  transition: all .15s;
+}
+.nav-pill:hover { background: rgba(0,175,239,.2); border-color: var(--accent); }
+.nav-pill.danger { background: rgba(220,38,38,.18); border-color: rgba(220,38,38,.45); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 16px; }
+.stat {
+  background: rgba(11,17,32,.55); border: 1px solid rgba(255,255,255,.09);
+  border-radius: 12px; padding: 10px 12px; text-align: center;
+}
+.stat strong { display: block; font-size: 20px; color: var(--accent); }
+.stat span { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+nav.tabs {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 8px; margin-bottom: 18px;
+  position: sticky; top: 8px; z-index: 40;
+  backdrop-filter: blur(8px);
+}
+nav.tabs button {
+  flex: 1 1 130px; border: 1px solid transparent; background: transparent;
+  color: var(--muted); padding: 9px 12px; border-radius: 10px;
+  font-size: 13px; font-weight: 650; cursor: pointer; transition: all .15s;
+}
+nav.tabs button:hover { color: var(--text); background: rgba(255,255,255,.05); }
+nav.tabs button.active { background: var(--accent); color: #051320; border-color: var(--accent); }
+section.panel { display: none; animation: fadeIn .2s ease; }
+section.panel.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.card h3 { font-size: 16px; color: #fff; }
+.card .sub { font-size: 12px; color: var(--gold); font-weight: 600; }
+.card p { font-size: 13.5px; color: #cbd5e1; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.tag {
+  font-size: 11px; font-weight: 650; padding: 3px 8px; border-radius: 999px;
+  background: rgba(0,175,239,.14); color: #7dd3fc; border: 1px solid rgba(0,175,239,.3);
+}
+.tag.gold { background: rgba(245,158,11,.14); color: #fcd34d; border-color: rgba(245,158,11,.35); }
+.tag.green { background: rgba(16,185,129,.14); color: #6ee7b7; border-color: rgba(16,185,129,.35); }
+.tag.red { background: rgba(220,38,38,.14); color: #fca5a5; border-color: rgba(220,38,38,.35); }
+.box {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px; margin-bottom: 16px;
+}
+.box h2 { font-size: 18px; margin-bottom: 10px; color: #fff; }
+.timeline { border-left: 2px solid var(--accent); padding-left: 16px; display: flex; flex-direction: column; gap: 12px; }
+.tl-item strong { color: var(--gold); font-size: 13.5px; }
+.tl-item p { font-size: 13.5px; color: #cbd5e1; margin-top: 2px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { background: rgba(0,175,239,.12); color: #e0f2fe; font-weight: 700; white-space: nowrap; }
+.controls {
+  display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+}
+.controls input, .controls select {
+  flex: 1 1 180px; background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px; font-size: 13.5px;
+}
+.btn-sm {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 650;
+  text-decoration: none; cursor: pointer; border: 1px solid var(--border);
+  background: var(--card2); color: var(--text);
+}
+.btn-sm:hover { border-color: var(--accent); color: #fff; }
+.btn-sm.done { background: rgba(16,185,129,.2); border-color: var(--green); color: #a7f3d0; }
+.btn-sm.yt { background: rgba(220,38,38,.18); border-color: rgba(220,38,38,.5); color: #fecaca; }
+.video-wrap {
+  position: relative; width: 100%; padding-bottom: 56.25%;
+  border-radius: 10px; overflow: hidden; background: #000; border: 1px solid var(--border);
+  margin-top: 4px;
+}
+.video-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.bunkai-row { display: grid; gap: 6px; font-size: 13px; color: #dbeafe; background: rgba(11,17,32,.45); padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.06); }
+.bunkai-row strong { color: var(--gold); }
+.level-head { font-size: 16px; color: var(--accent); margin: 16px 0 10px; display: flex; align-items: center; gap: 8px; }
+.actions-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 32px; }
+#authGate {
+    position: fixed; inset: 0; z-index: 9999;
+    background: linear-gradient(160deg, #0B0E14 0%, #101A2C 60%, #0B0E14 100%);
+    display: flex; align-items: center; justify-content: center; padding: 18px;
+  }
+  #authGate.hidden { display: none; }
+  .auth-card {
+    width: 100%; max-width: 400px;
+    background: #151C28; border: 1px solid #25334B; border-top: 4px solid #009FE3;
+    border-radius: 14px; padding: 26px 24px; color: #F8FAFC;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+  }
+  .auth-card h2 { font-size: 1.15rem; margin-bottom: 4px; color: #fff; }
+  .auth-card p.sub { font-size: 0.78rem; color: #94A3B8; margin-bottom: 16px; line-height: 1.4; }
+  .auth-card label { display: block; font-size: 0.76rem; font-weight: 700; color: #CBD5E1; margin: 10px 0 4px; }
+  .auth-card input {
+    width: 100%; padding: 10px 12px; border-radius: 8px;
+    border: 1px solid #334155; background: #0B0E14; color: #fff; font-size: 0.9rem;
+  }
+  .auth-card button.auth-btn {
+    width: 100%; margin-top: 16px; padding: 11px; border: none; border-radius: 8px;
+    background: #009FE3; color: #fff; font-weight: 800; font-size: 0.9rem; cursor: pointer;
+  }
+  .auth-card button.auth-btn:hover { background: #0284C7; }
+  .auth-err { color: #FCA5A5; font-size: 0.78rem; margin-top: 10px; min-height: 18px; }
+@media print {
+  body { background: #fff; color: #000; }
+  nav.tabs, .nav-links, .controls, #authGate, .video-wrap, .btn-sm { display: none !important; }
+  section.panel { display: block !important; }
+  .box, .card { background: #fff; border: 1px solid #ccc; color: #000; break-inside: avoid; }
+  .card p, .tl-item p, th, td { color: #111; }
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div id="authGate">
+  <div class="auth-card">
+    <h2>Portal Técnico de Katas — FIKARJ</h2>
+    <p class="sub">Acesso restrito a candidatos 1º Kyu, Faixas Pretas e Professores habilitados no Curso de Formação de Faixas Pretas.</p>
+    <label for="gateCpf">CPF</label>
+    <input id="gateCpf" type="text" placeholder="Só números ou com pontuação" autocomplete="username">
+    <label for="gateNasc">Data de Nascimento</label>
+    <input id="gateNasc" type="date">
+    <button class="auth-btn" id="gateLoginBtn">Entrar com meu cadastro FIKARJ</button>
+    <div class="auth-err" id="gateErr"></div>
+    <div class="auth-links">
+      <a href="../aluno/index.html">← Voltar ao Curso</a>
+      <a href="https://portalfikarj.com.br" target="_blank" rel="noopener">Portal FIKARJ</a>
+    </div>
+  </div>
+</div>
+<div class="container">
+  <header class="hero">
+    <div class="hero-top">
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <div class="logos">
+          <img src="data:image/jpeg;base64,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" alt="WKA">
+          <img src="data:image/jpeg;base64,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" alt="CNKB">
+          <img src="data:image/jpeg;base64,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" alt="FIKARJ">
+        </div>
+        <div class="hero-title">
+          <h1>Painel Técnico Wado-Ryu <span class="kanji">和道流</span></h1>
+          <p>Federação Interestilos de Karate do Rio de Janeiro — Estudo completo para atletas, 1º Kyu e Faixas Preta</p>
+        </div>
+      </div>
+    </div>
+    <div class="nav-links">
+      <a class="nav-pill" href="index.html">← Todos os Estilos (Portal Geral)</a>
+      <a class="nav-pill" href="goju-ryu.html">Goju-Ryu</a>
+      <a class="nav-pill" href="shotokan.html">Shotokan</a>
+      <a class="nav-pill" href="../aluno/index.html">Área do Aluno</a>
+      <a class="nav-pill" href="https://portalfikarj.com.br" target="_blank" rel="noopener">Portal FIKARJ</a>
+      <button class="nav-pill" type="button" onclick="copiarResumoWhatsApp()">Copiar Resumo p/ WhatsApp</button>
+      <button class="nav-pill" type="button" onclick="window.print()">Imprimir / Salvar PDF</button>
+      <button class="nav-pill danger" type="button" id="logoutBtn" onclick="sairFikarj()">Sair</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><strong>32</strong><span>Katas por Linhagem</span></div>
+      <div class="stat"><strong>4</strong><span>Linhagens Principais</span></div>
+      <div class="stat"><strong>8</strong><span>Bunkais & Princípios</span></div>
+      <div class="stat"><strong>9</strong><span>Vídeos Incorporados</span></div>
+    </div>
+  </header>
+
+  <nav class="tabs" id="styleTabs">
+    <button class="active" data-tab="historia">História & Linhagens</button>
+    <button data-tab="katas">Katas por Nível (32)</button>
+    <button data-tab="competicao">Competição</button>
+    <button data-tab="bunkai">Bunkai & Kumite (8)</button>
+    <button data-tab="videos">Galeria de Vídeos (9)</button>
+  </nav>
+
+  <section class="panel active" id="panel-historia">
+    <div class="box">
+      <h2>Raízes e Evolução do Wado-Ryu (和道流 — "Caminho da Paz / Harmonia")</h2>
+      <div class="timeline">
+        <div class="tl-item"><strong>1892–1921 — Hironori Otsuka (大塚博紀) no Shindo Yoshin-ryu Jujutsu</strong><p>Antes de aprender Karate, Otsuka tornou-se mestre (Menkyo Kaiden) em <em>Shindo Yoshin-ryu Jujutsu</em>, incorporando princípios de esquiva, projeção, luxação e economia de força que diferenciam o Wado-Ryu até hoje.</p></div>
+        <div class="tl-item"><strong>1922–1934 — Encontro com Gichin Funakoshi</strong><p>Otsuka tornou-se assistente principal de Funakoshi em Tóquio e também estudou com Kenwa Mabuni (Shito-Ryu) e Choki Motobu. Em 1934, unindo os katas de Okinawa à mecânica do jujutsu japonês, fundou seu próprio dojo.</p></div>
+        <div class="tl-item"><strong>1939 — Registro oficial do nome Wado-Ryu</strong><p>O estilo foi registrado oficialmente como <strong>Wado-Ryu</strong> no Butokukai de Quioto — sendo um dos primeiros estilos japoneses modernos a enfatizar <em>tai sabaki</em> (saída de eixo) em vez de bloqueios rígidos frontais.</p></div>
+        <div class="tl-item"><strong>1964–1989 — Consolidação das principais linhagens</strong><p>A expansão internacional originou grandes vertentes: <strong>JKF Wadokai</strong>, <strong>Wado-Ryu Renmei</strong> (família Otsuka), <strong>WIKF</strong> (Tatsuo Suzuki) e vertentes analíticas como <strong>Kii-Kuu-Kai</strong>.</p></div>
+      </div>
+    </div>
+    <div class="box">
+      <h2>Comparativo das 4 Principais Linhagens</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Linhagem</th><th>Fundador / Referência</th><th>Bases e Mecânica</th><th>Respiração</th><th>Características Didáticas</th></tr></thead>
+          <tbody id="lineageTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  <!-- KATA_ORIGINS_START -->
+    <div class="box">
+      <h2>Origem, Criadores e Significado dos Katas do Wado-Ryu</h2>
+      <p style="font-size:13.5px;color:#cbd5e1;margin-bottom:12px;">Guia histórico de referência com o <strong>criador / origem</strong>, o <strong>significado em português</strong> e um <strong>breve histórico</strong> de cada kata principal do estilo.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Kata</th><th>Quem Criou / Origem</th><th>Significado em Português</th><th>Breve Histórico</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Pinan Nidan a Godan / Shodan</strong><br><span style="color:#94a3b8;font-size:11.5px;">平安</span></td><td>Anko Itosu (1905) / adaptado por Hironori Otsuka</td><td><strong>Mente Serena / Paz e Tranquilidade</strong></td><td>No Wado-Ryu preserva-se a ordem original de Okinawa (Pinan Nidan é ensinado primeiro), com bases naturais mais altas e desvios suaves de jujutsu.</td></tr>
+            <tr><td><strong>Kushanku</strong><br><span style="color:#94a3b8;font-size:11.5px;">クーシャンクー</span></td><td>Kushanku (séc. XVIII) / Matsumura / Itosu / Otsuka</td><td><strong>Olhar para o Céu (homenagem ao mestre Kushanku)</strong></td><td>Um dos 9 katas centrais da JKF Wadokai. Combina mahanmi-nekoashi-dachi, evasão angular e giros limpos de 180°.</td></tr>
+            <tr><td><strong>Naihanchi</strong><br><span style="color:#94a3b8;font-size:11.5px;">ナイハンチ</span></td><td>Mestre Matsumura / Itosu / Choki Motobu / Otsuka</td><td><strong>Combate Lateral / Cavaleiro de Ferro</strong></td><td>Kata predileto de Choki Motobu e essencial no Wado-Ryu para ensinar alinhamento vertical, relaxamento de ombros e força interna.</td></tr>
+            <tr><td><strong>Seishan</strong><br><span style="color:#94a3b8;font-size:11.5px;">セイシャン</span></td><td>Origem antiga de Okinawa (Sokon Matsumura / Naha-Shuri) / Otsuka</td><td><strong>13 Técnicas / Passos</strong></td><td>Reúne solidez de base curta (seishan-dachi) e prontidão imediata para sair da linha de ataque sem rigidez excessiva.</td></tr>
+            <tr><td><strong>Chinto</strong><br><span style="color:#94a3b8;font-size:11.5px;">チントウ</span></td><td>Sokon Matsumura (encontro com mestre chinês Chinto) / Otsuka</td><td><strong>Combate para o Leste (ou nome do mestre)</strong></td><td>Kata de deslocamento diagonal veloz, equilíbrio em uma perna e aterrissagem silenciosa — marca registrada do Wado.</td></tr>
+            <tr><td><strong>Passai (Bassai)</strong><br><span style="color:#94a3b8;font-size:11.5px;">パッサイ</span></td><td>Sokon Matsumura / Itosu / Otsuka</td><td><strong>Penetrar a Fortaleza</strong></td><td>Executa as defesas clássicas substituindo o choque frontal pelo princípio de desvio (nagashi) e controle de eixo.</td></tr>
+            <tr><td><strong>Wanshu</strong><br><span style="color:#94a3b8;font-size:11.5px;">ワンシュウ</span></td><td>Origem Tomari-te (emissário chinês Wanshu, séc. XVII) / Otsuka</td><td><strong>Voo da Andorinha (também &#x27;Punho do Mestre&#x27;)</strong></td><td>Destaca quedas e projeções curtas influenciadas pelo Shindo Yoshin-ryu Jujutsu de Hironori Otsuka.</td></tr>
+            <tr><td><strong>Rohai</strong><br><span style="color:#94a3b8;font-size:11.5px;">ローハイ</span></td><td>Tradição Tomari-te (Kosaku Matsumora) / Itosu / Otsuka</td><td><strong>Visão da Garça / Branca</strong></td><td>Preservado por Otsuka como kata de equilíbrio refinado, leitura de intenção e desvios de curta distância.</td></tr>
+            <tr><td><strong>Jitte</strong><br><span style="color:#94a3b8;font-size:11.5px;">十手</span></td><td>Tradição Tomari-te / Itosu / Otsuka</td><td><strong>Dez Mãos</strong></td><td>Trabalha a neutralização de ataques pesados ou de bastão usando alinhamento corporal em vez de força bruta.</td></tr>
+            <tr><td><strong>Jion</strong><br><span style="color:#94a3b8;font-size:11.5px;">慈恩</span></td><td>Tradição Tomari-te / Itosu / Otsuka</td><td><strong>Amor e Gratidão</strong></td><td>Mantém bases mais compactas e naturais que o Shotokan, priorizando economia de energia e rapidez de transição.</td></tr>
+            <tr><td><strong>Niseishi</strong><br><span style="color:#94a3b8;font-size:11.5px;">ニーセイシ</span></td><td>Seisho Aragaki / preservado por Otsuka (WIKF)</td><td><strong>24 Passos</strong></td><td>Ensinado nos currículos avançados (como WIKF), aprofunda o ritmo fluido e a mecânica de mãos abertas.</td></tr>
+            <tr><td><strong>Suparinpei (referência)</strong><br><span style="color:#94a3b8;font-size:11.5px;">壱百零八手</span></td><td>Kanryo Higashionna / estudado por Otsuka com Kenwa Mabuni</td><td><strong>108 Técnicas</strong></td><td>Embora nem todas as linhagens Wado exijam em exame, faz parte da raiz histórica estudada por Otsuka.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <!-- KATA_ORIGINS_END -->
+  </section>
+
+  <section class="panel" id="panel-katas">
+    <div class="controls">
+      <input type="text" id="kataSearch" placeholder="Buscar kata (ex.: Pinan, Kushanku, Chinto, Naihanchi, Wanshu)...">
+      <select id="kataLevelFilter">
+        <option value="">Todos os níveis</option>
+        <option value="Básico">Básico</option>
+        <option value="Intermediário">Intermediário</option>
+        <option value="Avançado">Avançado</option>
+      </select>
+      <select id="kataLineageFilter">
+        <option value="">Todas as linhagens</option>
+      </select>
+      <select id="kataVideoFilter">
+        <option value="">Com e sem vídeo</option>
+        <option value="1">Apenas com vídeo</option>
+      </select>
+    </div>
+    <div id="katasContainer"></div>
+  </section>
+
+  <section class="panel" id="panel-competicao">
+    <div class="box">
+      <h2>Principais Katas Competitivos do Wado-Ryu (WKF & WUKF)</h2>
+      <p style="font-size:13.5px;color:#cbd5e1;margin-bottom:12px;">No cenário competitivo, o Wado-Ryu valoriza <strong>fluidez natural</strong>, tronco alinhado, velocidade angular limpa e precisão nas transições — evitando exageros de força que contradizem a filosofia do estilo.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Kata</th><th>Uso Competitivo</th><th>Pontos-Chave de Arbitragem</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Kushanku (クーシャンクー)</strong></td><td>Finais mundiais WKF / WUKF / JKF Wadokai</td><td>Fluidez em mahanmi-nekoashi-dachi, controle nos giros e precisão de tempo.</td></tr>
+            <tr><td><strong>Chinto (チントウ)</strong></td><td>Muito escolhido em semifinais e finais</td><td>Equilíbrio firme em uma perna, velocidade diagonal e aterrissagem silenciosa.</td></tr>
+            <tr><td><strong>Seishan (セイシャン)</strong></td><td>Clássico de provas eliminatórias e finais</td><td>Alternância entre controle de base natural e ataques explosivos curtos.</td></tr>
+            <tr><td><strong>Wanshu (ワンシュウ)</strong></td><td>Frequente em competições interestilos (WUKF)</td><td>Pivôs rápidos, defesa baixa limpa e precisão de mudança de altura.</td></tr>
+            <tr><td><strong>Naihanchi (ナイハンチ)</strong></td><td>Provas tradicionais e categorias master</td><td>Verticalidade impecável do tronco e firmeza sem rigidez excessiva.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="grid" id="compVideosGrid"></div>
+  </section>
+
+  <section class="panel" id="panel-bunkai">
+    <div class="box">
+      <h2>Bunkai, Kihon Kumite & Princípios do Wado-Ryu</h2>
+      <p style="font-size:13.5px;color:#cbd5e1;">Resumo dos principais katas e da série tradicional de <em>Kihon Kumite</em>, destacando a tríade clássica do Wado: <strong>Noru</strong> (acompanhar), <strong>Nagashi</strong> (desviar) e <strong>Inasu</strong> (esquivar).</p>
+    </div>
+    <div class="grid" id="bunkaiGrid"></div>
+    <h3 class="level-head" style="margin-top:22px;">Vídeos de Kihon Kumite, Idori & Tanto Dori</h3>
+    <div class="grid" id="kumiteVideosGrid"></div>
+  </section>
+
+  <section class="panel" id="panel-videos">
+    <div class="controls">
+      <select id="vidCatFilter">
+        <option value="">Todas as categorias (9 vídeos)</option>
+        <option value="Katas Básicos (Pinan)">Katas Básicos (Pinan)</option>
+        <option value="Competição & Katas Superiores">Competição & Katas Superiores</option>
+        <option value="Kihon & Yakusoku Kumite">Kihon & Yakusoku Kumite</option>
+        <option value="Idori & Tanto Dori">Idori & Tanto Dori</option>
+      </select>
+    </div>
+    <div class="grid" id="allVideosGrid"></div>
+  </section>
+
+  <footer>
+    FIKARJ — Federação Interestilos de Karate do Rio de Janeiro · Painel Técnico Wado-Ryu · Acesso restrito a 1º Kyu e Faixas Preta ativos (2026/2027)
+  </footer>
+</div>
+
+<script>
+const WADO_DATA = {"katas": [{"id": "wd_wkai_1", "name": "Pinan Shodan (Wadokai / WIKF)", "kanji": "平安初段", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "", "yearFilter": "2025 2026", "query": "Pinan Shodan Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Tai Sabaki clássico com tronco ereto. Kii-Kuu-Kai: Rotação pélvica de Jujutsu com controle de centro de massa.", "level": "Básico"}, {"id": "wd_kkk_1", "name": "Pinan Shodan (Kii-Kuu-Kai / Yokota)", "kanji": "平安初段", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Pinan Shodan Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Tai Sabaki clássico com tronco ereto. Kii-Kuu-Kai: Rotação pélvica de Jujutsu com controle de centro de massa.", "level": "Básico"}, {"id": "wd_wkai_2", "name": "Pinan Nidan (Wadokai / WIKF)", "kanji": "平安二段", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "SM1OS-k4BCE", "yearFilter": "2025 2026", "query": "Pinan Nidan Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Shuto-uke amplo e ágil. Kii-Kuu-Kai: Desvio elástico por espiral mantendo gancho nos braços (Kagite).", "level": "Básico"}, {"id": "wd_kkk_2", "name": "Pinan Nidan (Kii-Kuu-Kai / Yokota)", "kanji": "平安二段", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Pinan Nidan Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Shuto-uke amplo e ágil. Kii-Kuu-Kai: Desvio elástico por espiral mantendo gancho nos braços (Kagite).", "level": "Básico"}, {"id": "wd_wkai_3", "name": "Pinan Sandan (Wadokai / WIKF)", "kanji": "平安三段", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "", "yearFilter": "2025 2026", "query": "Pinan Sandan Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Shiko-dachi natural descontraído. Kii-Kuu-Kai: Rotação curta de quadril com foco em alavanca articular imediata.", "level": "Básico"}, {"id": "wd_kkk_3", "name": "Pinan Sandan (Kii-Kuu-Kai / Yokota)", "kanji": "平安三段", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Pinan Sandan Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Shiko-dachi natural descontraído. Kii-Kuu-Kai: Rotação curta de quadril com foco em alavanca articular imediata.", "level": "Básico"}, {"id": "wd_wkai_4", "name": "Pinan Yondan (Wadokai / WIKF)", "kanji": "平安四段", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "", "yearFilter": "2025 2026", "query": "Pinan Yondan Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Cadência contínua com chutes leves. Kii-Kuu-Kai: Integração de empuxo corporal com choque articular curto.", "level": "Básico"}, {"id": "wd_kkk_4", "name": "Pinan Yondan (Kii-Kuu-Kai / Yokota)", "kanji": "平安四段", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Pinan Yondan Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Cadência contínua com chutes leves. Kii-Kuu-Kai: Integração de empuxo corporal com choque articular curto.", "level": "Básico"}, {"id": "wd_wkai_5", "name": "Pinan Godan (Wadokai / WIKF)", "kanji": "平安五段", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "", "yearFilter": "2025 2026", "query": "Pinan Godan Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Salto suave com amortecimento. Kii-Kuu-Kai: Salto aplicado como desarme de rasteira com queda em torção.", "level": "Básico"}, {"id": "wd_kkk_5", "name": "Pinan Godan (Kii-Kuu-Kai / Yokota)", "kanji": "平安五段", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Pinan Godan Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Salto suave com amortecimento. Kii-Kuu-Kai: Salto aplicado como desarme de rasteira com queda em torção.", "level": "Básico"}, {"id": "wd_wkai_6", "name": "Kushanku (Wadokai / WIKF)", "kanji": "公相君", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "4iJJNeVXbI8", "yearFilter": "2025 2026", "query": "Kushanku Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Esquiva diagonal e saída rápida. Kii-Kuu-Kai: Esquiva rasteira unida à condução contínua da força do atacante.", "level": "Avançado"}, {"id": "wd_kkk_6", "name": "Kushanku (Kii-Kuu-Kai / Yokota)", "kanji": "公相君", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Kushanku Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Esquiva diagonal e saída rápida. Kii-Kuu-Kai: Esquiva rasteira unida à condução contínua da força do atacante.", "level": "Avançado"}, {"id": "wd_wkai_7", "name": "Naihanchi (Wadokai / WIKF)", "kanji": "内歩進", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "", "yearFilter": "2025 2026", "query": "Naihanchi Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Naihanchi-dachi natural sem tensão. Kii-Kuu-Kai: Torção de tanden com aplicação de quebra articular simultânea.", "level": "Intermediário"}, {"id": "wd_kkk_7", "name": "Naihanchi (Kii-Kuu-Kai / Yokota)", "kanji": "内歩進", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Naihanchi Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Naihanchi-dachi natural sem tensão. Kii-Kuu-Kai: Torção de tanden com aplicação de quebra articular simultânea.", "level": "Intermediário"}, {"id": "wd_wkai_8", "name": "Seishan (Wadokai / WIKF)", "kanji": "征戦", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "k2JEKNbkpew", "yearFilter": "2025 2026", "query": "Seishan Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Avanço em Seishan-dachi com Nagashizuki. Kii-Kuu-Kai: Penetração por rotação espiral do tronco com pressão articular contínua.", "level": "Intermediário"}, {"id": "wd_kkk_8", "name": "Seishan (Kii-Kuu-Kai / Yokota)", "kanji": "征戦", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Seishan Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Avanço em Seishan-dachi com Nagashizuki. Kii-Kuu-Kai: Penetração por rotação espiral do tronco com pressão articular contínua.", "level": "Intermediário"}, {"id": "wd_wkai_9", "name": "Chinto (Wadokai / WIKF)", "kanji": "鎮東", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "", "yearFilter": "2025 2026", "query": "Chinto Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Equilíbrio unipodal ágil e saída em 45°. Kii-Kuu-Kai: Desvio em ângulo com arremesso imediato por alavanca de cotovelo.", "level": "Avançado"}, {"id": "wd_kkk_9", "name": "Chinto (Kii-Kuu-Kai / Yokota)", "kanji": "鎮東", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Chinto Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Equilíbrio unipodal ágil e saída em 45°. Kii-Kuu-Kai: Desvio em ângulo com arremesso imediato por alavanca de cotovelo.", "level": "Avançado"}, {"id": "wd_wkai_10", "name": "Passai (Bassai) (Wadokai / WIKF)", "kanji": "披塞", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "", "yearFilter": "2025 2026", "query": "Passai (Bassai) Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Movimentos compactos e economia motora. Kii-Kuu-Kai: Ruptura de pegada com absorção em espiral descendente.", "homologyGroup": "cluster_bassai", "homologyRoot": "Shuri-te (Matsumura / Itosu)", "compareQuery": "Passai Wado Ryu vs Bassai Dai Shotokan", "homologues": [{"style": "Wado-Ryu", "name": "Passai", "diff": "Movimentos compactos, economia articular e entrada evasiva no eixo do adversário."}, {"style": "Shotokan", "name": "Bassai Dai", "diff": "Impacto seco direto e passadas longas com flexão acentuada de perna dianteira."}], "level": "Intermediário"}, {"id": "wd_kkk_10", "name": "Passai (Bassai) (Kii-Kuu-Kai / Yokota)", "kanji": "披塞", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Passai (Bassai) Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Movimentos compactos e economia motora. Kii-Kuu-Kai: Ruptura de pegada com absorção em espiral descendente.", "homologyGroup": "cluster_bassai", "homologyRoot": "Shuri-te (Matsumura / Itosu)", "compareQuery": "Passai Wado Ryu vs Bassai Dai Shotokan", "homologues": [{"style": "Wado-Ryu", "name": "Passai", "diff": "Movimentos compactos, economia articular e entrada evasiva no eixo do adversário."}, {"style": "Shotokan", "name": "Bassai Dai", "diff": "Impacto seco direto e passadas longas com flexão acentuada de perna dianteira."}], "level": "Intermediário"}, {"id": "wd_wkai_11", "name": "Jion (Wadokai / WIKF)", "kanji": "慈恩", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "", "yearFilter": "2025 2026", "query": "Jion Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Movimentação suave com torque fluido. Kii-Kuu-Kai: Trabalho pesado de deflexão e contra-ataque simultâneo por dentro da guarda.", "level": "Intermediário"}, {"id": "wd_kkk_11", "name": "Jion (Kii-Kuu-Kai / Yokota)", "kanji": "慈恩", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Jion Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Movimentação suave com torque fluido. Kii-Kuu-Kai: Trabalho pesado de deflexão e contra-ataque simultâneo por dentro da guarda.", "level": "Intermediário"}, {"id": "wd_wkai_12", "name": "Jitte (Wadokai / WIKF)", "kanji": "十手", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "", "yearFilter": "2025 2026", "query": "Jitte Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Desvio amortecido de bastão. Kii-Kuu-Kai: Preensão e desarme do agressor através de torção de punho acoplada.", "level": "Avançado"}, {"id": "wd_kkk_12", "name": "Jitte (Kii-Kuu-Kai / Yokota)", "kanji": "十手", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Jitte Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Desvio amortecido de bastão. Kii-Kuu-Kai: Preensão e desarme do agressor através de torção de punho acoplada.", "level": "Avançado"}, {"id": "wd_wkai_13", "name": "Niseishi (Wadokai / WIKF)", "kanji": "二十四歩", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "", "yearFilter": "2025 2026", "query": "Niseishi Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Três paradas dinâmicas e esquiva ágil. Kii-Kuu-Kai: Bloqueios em gancho com projeção instantânea por desequilíbrio.", "level": "Avançado"}, {"id": "wd_kkk_13", "name": "Niseishi (Kii-Kuu-Kai / Yokota)", "kanji": "二十四歩", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Niseishi Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Três paradas dinâmicas e esquiva ágil. Kii-Kuu-Kai: Bloqueios em gancho com projeção instantânea por desequilíbrio.", "level": "Avançado"}, {"id": "wd_wkai_14", "name": "Rohai (Wadokai / WIKF)", "kanji": "鷺牌", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "", "yearFilter": "2025 2026", "query": "Rohai Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Garça graciosa com saltos leves. Kii-Kuu-Kai: Entrada lateral curta mantendo pressão nos joelhos do oponente.", "level": "Intermediário"}, {"id": "wd_kkk_14", "name": "Rohai (Kii-Kuu-Kai / Yokota)", "kanji": "鷺牌", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Rohai Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Garça graciosa com saltos leves. Kii-Kuu-Kai: Entrada lateral curta mantendo pressão nos joelhos do oponente.", "level": "Intermediário"}, {"id": "wd_wkai_15", "name": "Wanshu (Wadokai / WIKF)", "kanji": "汪楫", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "cdRKWsq6Sgg", "yearFilter": "2025 2026", "query": "Wanshu Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Arremesso final suave sobre o quadril. Kii-Kuu-Kai: Projeção de Jujutsu com retenção de ombro e finalização imediata. Vídeo: V WUKF World Championships (Wanshu — Wado-Ryu).", "level": "Intermediário"}, {"id": "wd_kkk_15", "name": "Wanshu (Kii-Kuu-Kai / Yokota)", "kanji": "汪楫", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Wanshu Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Arremesso final suave sobre o quadril. Kii-Kuu-Kai: Projeção de Jujutsu com retenção de ombro e finalização imediata.", "level": "Intermediário"}, {"id": "wd_wkai_16", "name": "Bassai (Otsuka Heritage) (Wadokai / WIKF)", "kanji": "披塞", "style": "Wado-Ryu", "lineage": "Wado-Ryu - JKF Wadokai / WIKF", "master": "Hironori Otsuka Soke / Tatsuo Suzuki Hanshi", "videoId": "", "yearFilter": "2025 2026", "query": "Bassai (Otsuka Heritage) Wado Ryu Wadokai official", "notes": "Linhagem JKF Wadokai / WIKF. Foco em Tai Sabaki, esquivas corporais sem rigidez articular e contra-ataques com Nagashizuki. Diferencial: Wadokai: Versão histórica da família Otsuka. Kii-Kuu-Kai: Estudo biomecânico profundo do Shindo Yoshin Ryu preservado.", "homologyGroup": "cluster_bassai", "homologyRoot": "Shuri-te (Matsumura / Itosu)", "compareQuery": "Passai Wado Ryu vs Bassai Dai Shotokan", "homologues": [{"style": "Wado-Ryu", "name": "Passai", "diff": "Movimentos compactos, economia articular e entrada evasiva no eixo do adversário."}, {"style": "Shotokan", "name": "Bassai Dai", "diff": "Impacto seco direto e passadas longas com flexão acentuada de perna dianteira."}], "level": "Intermediário"}, {"id": "wd_kkk_16", "name": "Bassai (Otsuka Heritage) (Kii-Kuu-Kai / Yokota)", "kanji": "披塞", "style": "Wado-Ryu", "lineage": "Wado-Ryu - Kii-Kuu-Kai (Kousaku Yokota)", "master": "Kousaku Yokota Shihan (Kii-Kuu-Kai / Asai Heritage)", "videoId": "", "yearFilter": "2025 2026", "query": "Bassai (Otsuka Heritage) Kousaku Yokota Kii Kuu Kai Wado Ryu kata", "notes": "Linhagem Kii-Kuu-Kai (氣空会 - Kousaku Yokota). Síntese biomecânica profunda do Wado com raízes do Jujutsu tradicional e princípios Asai-ryu: tração espiral, alavancas contínuas e contato ininterrupto (Kagite). Diferencial: Wadokai: Versão histórica da família Otsuka. Kii-Kuu-Kai: Estudo biomecânico profundo do Shindo Yoshin Ryu preservado.", "homologyGroup": "cluster_bassai", "homologyRoot": "Shuri-te (Matsumura / Itosu)", "compareQuery": "Passai Wado Ryu vs Bassai Dai Shotokan", "homologues": [{"style": "Wado-Ryu", "name": "Passai", "diff": "Movimentos compactos, economia articular e entrada evasiva no eixo do adversário."}, {"style": "Shotokan", "name": "Bassai Dai", "diff": "Impacto seco direto e passadas longas com flexão acentuada de perna dianteira."}], "level": "Intermediário"}], "videos": [{"id": "Eo8cyvgOEy8", "cat": "Katas Básicos (Pinan)", "title": "Todos os 5 Katas Pinan — Wado-Ryu (com timestamps)", "desc": "Pinan Nidan, Shodan, Sandan, Yondan e Godan executados por Roger Vickerman Renshi."}, {"id": "qs2ErPB230k", "cat": "Competição & Katas Superiores", "title": "Kushanku — Wado-Ryu (JKF Wadokai)", "desc": "Referência oficial de ritmo, fluidez e precisão em mahanmi nekoashi-dachi."}, {"id": "Z-rzhCsbI4A", "cat": "Competição & Katas Superiores", "title": "Kushanku — Mestre Hiroji Fukazawa", "desc": "Execução clássica destacando mobilidade de eixo e economia de movimento."}, {"id": "cdRKWsq6Sgg", "cat": "Competição & Katas Superiores", "title": "Wanshu — WUKF World Championships", "desc": "Referência competitiva interestilos da WUKF para o estilo Wado-Ryu."}, {"id": "KOaTX0uGdqs", "cat": "Kihon & Yakusoku Kumite", "title": "Kihon Wado-Ryu — Fundamentos Completos", "desc": "Base técnica de defesas, socos, golpes e chutes com mecânica típica do Wado."}, {"id": "XzRE1635UNw", "cat": "Kihon & Yakusoku Kumite", "title": "Kihon Kumite No. 1–10 — Wado-Ryu", "desc": "Série clássica em dupla cobrindo esquiva (nagashi), desvio e contra-ataque."}, {"id": "f8pSFldc84w", "cat": "Kihon & Yakusoku Kumite", "title": "Nihon Kumite 1–5 — Honbu Dojo", "desc": "Aplicação tradicional direta da linhagem japonesa do Wado-Ryu."}, {"id": "hxlTOY9jEXw", "cat": "Idori & Tanto Dori", "title": "Idori & Tanto Dori — Wado-Ryu", "desc": "Influência direta do Shindo Yoshin-ryu Jujutsu: combate ajoelhado e defesa contra faca."}, {"id": "HT7pPgiQQAs", "cat": "Idori & Tanto Dori", "title": "Tanto Dori 1–10 — Wado-Ryu", "desc": "Sequência didática completa de desarme e controle contra ataque de faca."}], "bunkai": [{"kata": "Pinan Nidan / Shodan", "kanji": "平安二段・初段", "level": "Básico", "attack": "Soco reto frontal (jun-zuki) ou agarre de punho.", "defense": "Saída de eixo com nagashi (desvio suave) e defesa angular em postura natural.", "principle": "Ten-i (deslocamento), Ten-tai (rotação do corpo) e economia de força.", "counter": "Contra-ataque imediato no vazio do adversário (sen no sen) usando gyaku-zuki."}, {"kata": "Naihanchi", "kanji": "ナイハンチ", "level": "Intermediário", "attack": "Agarre próximo ou ataque lateral em espaço reduzido.", "defense": "Base alta/média natural com giro de tronco mínimo e controle de linha central.", "principle": "Alinhamento vertical, relaxamento de ombros e força gerada por torção interna.", "counter": "Empi-uchi, kagi-zuki nas costelas e desequilíbrio rápido com pé de apoio."}, {"kata": "Seishan", "kanji": "セイシャン", "level": "Intermediário", "attack": "Investidas contínuas alternando ataques altos e baixos.", "defense": "Seishan-dachi ágil combinando defesas curtas, mãos abertas e desvios sutis.", "principle": "Equilíbrio entre solidez estrutural e prontidão para mudar de direção em fração de segundo.", "counter": "Chute baixo no joelho/canela, nukite e queda tática sobre a linha interna."}, {"kata": "Wanshu", "kanji": "ワンシュウ", "level": "Intermediário", "attack": "Agarre duplo ou ataque frontal com tentativa de queda.", "defense": "Shuto/gedan combinado com mudança rápida de base e giros em pivô.", "principle": "Mobilidade do centro de gravidade (esquiva de jujutsu) antes do impacto decisivo.", "counter": "Projeção curta (estilo Shindo Yoshin-ryu) e finalização direta em soco vertical."}, {"kata": "Kushanku", "kanji": "クーシャンクー", "level": "Avançado", "attack": "Múltiplos ataques lineares, agarramentos e chutes em diferentes ângulos.", "defense": "Mahanmi-nekoashi-dachi, shuto-uke e giros de 180° mantendo o tronco ereto.", "principle": "Síntese de evasão, velocidade angular e precisão sem excesso de tensão.", "counter": "Entrada rápida de baixa estatura após desvio, seguida de golpes curtos ao tronco."}, {"kata": "Chinto", "kanji": "チントウ", "level": "Avançado", "attack": "Ataques em alta velocidade em terreno irregular ou contra adversário armado.", "defense": "Movimentos diagonais fluidos, chutes direcionados e posturas de equilíbrio em uma perna.", "principle": "Maai (distância exata) e leitura antecipada da intenção do oponente.", "counter": "Chute duplo/baixo, torção articular e saída imediata da linha de retaliação."}, {"kata": "Rohai / Jitte / Bassai", "kanji": "ローハイ・十手・バッサイ", "level": "Avançado", "attack": "Ataques diretos fortes ou investidas de bastão/agarramento frontal.", "defense": "Desvio suave sem confronto frontal de força bruta (princípio 'não resistir, redirecionar').", "principle": "Aplicação da suavidade do jujutsu japonês dentro das formas clássicas de Okinawa.", "counter": "Alavanca de cotovelo/ombro, controle da linha central e contra-ataque fulminante."}, {"kata": "Kihon Kumite (1–10)", "kanji": "基本組手", "level": "Intermediário", "attack": "Ataques combinados de soco e chute (jun-zuki, gyaku-zuki, mae-geri).", "defense": "Noru (acompanhar o ataque), nagashi (desviar) e inasu (evitar a linha).", "principle": "Coração técnico do Wado-Ryu: irimi (entrar) sem choque frontal.", "counter": "Finalização limpa com controle articular, projeção ou golpe de parada em zanshin."}], "lineages": [{"name": "JKF Wadokai", "jp": "全日本空手道連盟和道会", "founder": "Federação oficial no Japão (linhagem Otsuka)", "origin": "Tóquio, Japão (1964)", "stance": "Bases naturais, levemente mais altas e ágeis que o Shotokan.", "breathing": "Natural, silenciosa e relaxada, sem tensão excessiva.", "notes": "Referência esportiva mundial em WKF/JKF; enfatiza 9 katas principais e grande fluidez."}, {"name": "WIKF", "jp": "国際和道流空手道連盟", "founder": "Tatsuo Suzuki Hanshi (8º Dan)", "origin": "Londres / Japão (1989)", "stance": "Equilíbrio rigoroso entre mobilidade de jujutsu e firmeza técnica.", "breathing": "Controlada com forte foco em kime de impacto seco.", "notes": "Preserva os 15 katas ensinados por Otsuka, Kihon Kumite, Ohyo Kumite, Idori e Tanto Dori."}, {"name": "Wado-Ryu Renmei", "jp": "和道流空手道連盟", "founder": "Hironori Otsuka II (Jiro Otsuka)", "origin": "Tóquio, Japão (1981)", "stance": "Preserva fielmente a postura natural e ereta da família Otsuka.", "breathing": "Fluida e orgânica, priorizando transição rápida e postura neutra.", "notes": "Linhagem sucessória direta do filho do fundador (atual Kazutaka Otsuka)."}, {"name": "Kii-Kuu-Kai / Yokota", "jp": "和道流気空会", "founder": "Kousaku Yokota Shihan", "origin": "Japão / Internacional", "stance": "Grande foco em biomecânica de relaxamento e uso da gravidade.", "breathing": "Respiração natural integrada ao movimento contínuo.", "notes": "Abordagem analítica dos princípios de evasão, ângulos e eficiência energética."}]};
+const DONE_KEY = "fikarj_wado_done_v1";
+let doneSet = new Set(JSON.parse(localStorage.getItem(DONE_KEY) || "[]"));
+
+function esc(str) {
+  return String(str || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
+}
+function saveDone() { localStorage.setItem(DONE_KEY, JSON.stringify([...doneSet])); }
+function toggleDone(id) {
+  if (doneSet.has(id)) doneSet.delete(id); else doneSet.add(id);
+  saveDone(); renderKatas();
+}
+function videoEmbed(id, title) {
+  return `<div class="video-wrap"><iframe src="https://www.youtube-nocookie.com/embed/${esc(id)}?rel=0" loading="lazy" allowfullscreen title="${esc(title)}"></iframe></div>`;
+}
+
+document.querySelectorAll("#styleTabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#styleTabs button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll("section.panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+document.getElementById("lineageTableBody").innerHTML = WADO_DATA.lineages.map(l => `
+  <tr>
+    <td><strong>${esc(l.name)}</strong><br><span style="color:#93a4be;font-size:11.5px;">${esc(l.jp)}</span></td>
+    <td>${esc(l.founder)}<br><span style="color:#93a4be;font-size:11.5px;">${esc(l.origin)}</span></td>
+    <td>${esc(l.stance)}</td>
+    <td>${esc(l.breathing)}</td>
+    <td>${esc(l.notes)}</td>
+  </tr>
+`).join("");
+
+const lineagesList = [...new Set(WADO_DATA.katas.map(k => k.lineage).filter(Boolean))].sort();
+document.getElementById("kataLineageFilter").innerHTML += lineagesList.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join("");
+
+function renderKatas() {
+  const q = document.getElementById("kataSearch").value.trim().toLowerCase();
+  const lvl = document.getElementById("kataLevelFilter").value;
+  const lin = document.getElementById("kataLineageFilter").value;
+  const vid = document.getElementById("kataVideoFilter").value;
+
+  const filtered = WADO_DATA.katas.filter(k => {
+    if (lvl && k.level !== lvl) return false;
+    if (lin && k.lineage !== lin) return false;
+    if (vid === "1" && !k.videoId) return false;
+    if (q) {
+      const hay = [k.name, k.kanji, k.lineage, k.master, k.notes].join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  let html = "";
+  ["Básico", "Intermediário", "Avançado"].forEach(l => {
+    const group = filtered.filter(k => k.level === l);
+    if (!group.length) return;
+    html += `<h3 class="level-head">${l} (${group.length})</h3><div class="grid">`;
+    html += group.map(k => {
+      const isDone = doneSet.has(k.id);
+      const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(k.query || (k.name + " Wado Ryu kata"))}`;
+      return `
+        <article class="card">
+          <h3>${esc(k.name)}</h3>
+          ${k.kanji ? `<div class="sub">${esc(k.kanji)}</div>` : ""}
+          <div class="tags">
+            <span class="tag gold">${esc(k.level)}</span>
+            <span class="tag">${esc(k.lineage || "Wado-Ryu")}</span>
+            ${k.videoId ? `<span class="tag red">Vídeo</span>` : ""}
+          </div>
+          ${k.master ? `<p style="font-size:12px;color:#93a4be;">Referência: ${esc(k.master)}</p>` : ""}
+          ${k.notes ? `<p>${esc(k.notes)}</p>` : ""}
+          ${k.videoId ? videoEmbed(k.videoId, k.name) : ""}
+          <div class="actions-bar">
+            <button type="button" class="btn-sm ${isDone ? "done" : ""}" onclick="toggleDone('${esc(k.id)}')">${isDone ? "✓ Estudado" : "Marcar estudado"}</button>
+            <a class="btn-sm yt" href="${ytUrl}" target="_blank" rel="noopener">Buscar no YouTube</a>
+          </div>
+        </article>`;
+    }).join("");
+    html += `</div>`;
+  });
+  document.getElementById("katasContainer").innerHTML = html || `<div class="box"><p>Nenhum kata encontrado para esse filtro.</p></div>`;
+}
+
+["kataSearch","kataLevelFilter","kataLineageFilter","kataVideoFilter"].forEach(id => {
+  document.getElementById(id).addEventListener("input", renderKatas);
+  document.getElementById(id).addEventListener("change", renderKatas);
+});
+renderKatas();
+
+document.getElementById("compVideosGrid").innerHTML = WADO_DATA.videos
+  .filter(v => v.cat.includes("Competição"))
+  .map(v => `<article class="card"><h3>${esc(v.title)}</h3><p>${esc(v.desc)}</p>${videoEmbed(v.id, v.title)}</article>`).join("");
+
+document.getElementById("bunkaiGrid").innerHTML = WADO_DATA.bunkai.map(b => `
+  <article class="card">
+    <h3>${esc(b.kata)} <span style="color:var(--gold);font-weight:500;">${esc(b.kanji)}</span></h3>
+    <div class="tags"><span class="tag gold">${esc(b.level)}</span><span class="tag green">Bunkai</span></div>
+    <div class="bunkai-row">
+      <div><strong>Ataque:</strong> ${esc(b.attack)}</div>
+      <div><strong>Defesa / Entrada:</strong> ${esc(b.defense)}</div>
+      <div><strong>Princípio:</strong> ${esc(b.principle)}</div>
+      <div><strong>Contra-ataque:</strong> ${esc(b.counter)}</div>
+    </div>
+  </article>
+`).join("");
+
+document.getElementById("kumiteVideosGrid").innerHTML = WADO_DATA.videos
+  .filter(v => v.cat.includes("Kumite") || v.cat.includes("Tanto Dori"))
+  .map(v => `<article class="card"><h3>${esc(v.title)}</h3><p>${esc(v.desc)}</p>${videoEmbed(v.id, v.title)}</article>`).join("");
+
+function renderVideos() {
+  const cat = document.getElementById("vidCatFilter").value;
+  const list = WADO_DATA.videos.filter(v => !cat || v.cat === cat);
+  document.getElementById("allVideosGrid").innerHTML = list.map(v => `
+    <article class="card">
+      <div class="tags"><span class="tag gold">${esc(v.cat)}</span></div>
+      <h3>${esc(v.title)}</h3>
+      <p>${esc(v.desc)}</p>
+      ${videoEmbed(v.id, v.title)}
+    </article>
+  `).join("");
+}
+document.getElementById("vidCatFilter").addEventListener("change", renderVideos);
+renderVideos();
+
+function copiarResumoWhatsApp() {
+  const txt = "*Painel Técnico Wado-Ryu (和道流) — FIKARJ*\n\nEstudo completo com:\n• História e 4 linhagens (JKF Wadokai, WIKF, Renmei e Kii-Kuu-Kai)\n• 32 katas divididos em Básico, Intermediário e Avançado\n• 8 bunkais e princípios (Noru, Nagashi e Inasu)\n• 9 vídeos incorporados (Pinan, Kushanku, Wanshu, Kihon Kumite, Idori e Tanto Dori)\n\nAcesse pelo Portal FIKARJ (https://portalfikarj.com.br) usando seu CPF e data de nascimento.";
+  navigator.clipboard.writeText(txt).then(() => alert("Resumo copiado para colar no WhatsApp!"));
+}
+
+async function sairFikarj() {
+  try {
+    const sb = window.supabase && window.supabase.createClient("https://jhvbpssigakvhjfjqazc.supabase.co", window.__FIKARJ_ANON || "");
+    if (sb) await sb.auth.signOut();
+  } catch (e) {}
+  location.reload();
+}
+
+// ---------- INTEGRAÇÃO SUPABASE AUTH (CURSO FAIXA PRETA FIKARJ) ----------
+(function initFikarjAuth() {
+  const SUPABASE_URL = "https://jhvbpssigakvhjfjqazc.supabase.co";
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpodmJwc3NpZ2FrdmhqZmpxYXpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3OTU5MjcsImV4cCI6MjEwODM3MTkyN30.aDf6xB7B9XfPL49ZLCXi9PdDiKOPt4T_Anjxw98oyRE";
+  const EDGE_LOGIN_ALUNO = SUPABASE_URL + "/functions/v1/curso-login-aluno";
+
+  const gate = document.getElementById("authGate");
+  const errEl = document.getElementById("gateErr");
+  const loginBtn = document.getElementById("gateLoginBtn");
+  const nascInput = document.getElementById("gateNasc");
+
+  // Permite pré-visualização local offline quando aberto via file:// sem CDN
+  if (!window.supabase || !window.supabase.createClient) {
+    gate.classList.add("hidden");
+    return;
+  }
+
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  function liberarPortal(nome) {
+    gate.classList.add("hidden");
+    const hdrLinks = document.querySelector(".header-links");
+    if (hdrLinks && !document.getElementById("fikarjUserPill")) {
+      const pill = document.createElement("span");
+      pill.id = "fikarjUserPill";
+      pill.className = "user-pill";
+      pill.innerHTML = `${esc(nome || "Aluno FIKARJ")} <button type="button" id="fikarjBtnSair">Sair</button>`;
+      hdrLinks.appendChild(pill);
+      document.getElementById("fikarjBtnSair").addEventListener("click", async () => {
+        await sb.auth.signOut();
+        location.reload();
+      });
+    }
+  }
+
+  async function checarSessaoExistente() {
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session || !session.user) return;
+      const { data: perfil, error } = await sb
+        .from("curso_perfis")
+        .select("nome_completo, role, ativo")
+        .eq("id", session.user.id)
+        .single();
+      if (!error && perfil && perfil.ativo) {
+        liberarPortal(perfil.nome_completo);
+      } else {
+        await sb.auth.signOut();
+        errEl.textContent = "Seu cadastro está inativo no momento. Procure a Diretoria Técnica FIKARJ.";
+      }
+    } catch (e) {}
+  }
+
+  async function entrar() {
+    const cpf = document.getElementById("gateCpf").value.trim();
+    const nascimento = nascInput.value;
+    errEl.textContent = "";
+    if (!cpf || !nascimento) {
+      errEl.textContent = "Preencha CPF e data de nascimento.";
+      return;
+    }
+    errEl.textContent = "Validando acesso...";
+    loginBtn.disabled = true;
+    try {
+      const resp = await fetch(EDGE_LOGIN_ALUNO, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cpf, nascimento })
+      });
+      const dados = await resp.json();
+      if (!resp.ok) {
+        errEl.textContent = dados.erro || "CPF ou data de nascimento inválidos ou acesso não liberado.";
+        return;
+      }
+      await sb.auth.setSession({ access_token: dados.access_token, refresh_token: dados.refresh_token });
+      const { data: userData } = await sb.auth.getUser();
+      const { data: perfil } = await sb
+        .from("curso_perfis")
+        .select("nome_completo, ativo")
+        .eq("id", userData.user.id)
+        .single();
+      if (!perfil || !perfil.ativo) {
+        await sb.auth.signOut();
+        errEl.textContent = "Acesso ainda não habilitado para este cadastro.";
+        return;
+      }
+      errEl.textContent = "";
+      liberarPortal(perfil.nome_completo || dados.nome_completo);
+    } catch (e) {
+      errEl.textContent = "Erro de conexão com o servidor FIKARJ: " + e.message;
+    } finally {
+      loginBtn.disabled = false;
+    }
+  }
+
+  loginBtn.addEventListener("click", entrar);
+  nascInput.addEventListener("keydown", (e) => { if (e.key === "Enter") entrar(); });
+  checarSessaoExistente();
+})();
+</script>
+</body>
+</html>
