@@ -125,7 +125,7 @@ async function gerarCertificadoPdf(cert, historico, {nome, graduacao, registros}
   doc.text("Presidente da FIKARJ · Faixa preta, 7º Dan Goju-Ryu", 148.5, 167.5, centro);
   doc.text("Doctor Honoris Causa in Martial Arts", 148.5, 171.5, centro);
   doc.text("Erich Fromm University · Flórida, EUA", 148.5, 175.5, centro);
-  doc.text("Registro FIKARJ 00001 · CNKB 01815", 148.5, 179.5, centro);
+  doc.text("Registro FIKARJ 0001 · CNKB 1815 · WKA 199 · WUKF 3782", 148.5, 179.5, centro);
   doc.setFontSize(8);
   doc.text("Código de verificação " + (cert.codigo_verificacao || ""), 148.5, 183.5, centro);
 
