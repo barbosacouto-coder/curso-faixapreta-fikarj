@@ -578,6 +578,10 @@ async function sairFikarj() {
         .select("nome_completo, role, ativo")
         .eq("id", session.user.id)
         .single();
+      if (perfil && perfil.ativo && !(await sb.rpc("curso_matriculado", { p_curso: "00000000-0000-4000-8000-000000000001" })).data) {
+        errEl.textContent = "Este material é do Curso de Formação de Faixas Pretas.";
+        return;
+      }
       if (!error && perfil && perfil.ativo) {
         liberarPortal(perfil.nome_completo);
       } else {
@@ -615,6 +619,10 @@ async function sairFikarj() {
         .select("nome_completo, ativo")
         .eq("id", userData.user.id)
         .single();
+      if (perfil && perfil.ativo && !(await sb.rpc("curso_matriculado", { p_curso: "00000000-0000-4000-8000-000000000001" })).data) {
+        errEl.textContent = "Este material é do Curso de Formação de Faixas Pretas.";
+        return;
+      }
       if (!perfil || !perfil.ativo) {
         await sb.auth.signOut();
         errEl.textContent = "Acesso ainda não habilitado para este cadastro.";
