@@ -703,6 +703,7 @@ async function carregarTarefas(){
     const reenviosRestantes = envio && envio.status === "reprovado" && envio.nota != null && Number(envio.nota) < 6
       ? Math.max(0, 2 - (envio.reenvios_extras || 0)) : 0;
     const tccSeparado = !!(t.so_exame && t.tipo_entrega === "documento" && /^TCC/i.test(t.titulo));
+    const tccConcluido = tccSeparado && envio?.status === "aprovado";
     const segundo = envio && segundosPorEnvio.get(envio.id);
     if(tccSeparado && envio?.nota != null && envio?.parecer_pdf_path) card.dataset.tccAvaliado = "";
     const podeReenviar = !envio || (!tccSeparado && (envio.status === "pendente" || envio.status === "revisar" || reenviosRestantes > 0));
@@ -711,10 +712,12 @@ async function carregarTarefas(){
       <h3>${escapeHtml(t.titulo)}${t.curso_modulos?.titulo ? ` <small style="font-weight:normal;color:#777;">(${escapeHtml(t.curso_modulos.titulo)})</small>` : ""}</h3>
       <p style="font-size:13px;color:#555;">${escapeHtml(t.instrucoes || "")}</p>
       ${t.prazo ? `<p style="font-size:12px;color:#777;">Prazo: ${t.prazo}</p>` : ""}
+      ${tccConcluido ? '<p style="color:#006630;font-weight:600">✓ Tarefa executada automaticamente com a aprovação do TCC.</p>' : `
       <label style="display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer;font-weight:${feitas.has(t.id) ? "600" : "400"};color:${feitas.has(t.id) ? "#009C37" : "#222"};">
         <input type="checkbox" class="marcarTarefa" data-tarefa="${t.id}" ${feitas.has(t.id) ? "checked" : ""} style="width:20px;height:20px;" />
         Tarefa executada
       </label>
+      `}
       ${statusHtml}
       ${prazoEncerrado ? `<p><strong>${mensagemPrazoEncerrado}</strong></p>` : ""}
       ${!prazoEncerrado && !tccSeparado && reenviosRestantes > 0 ? `<p style="font-size:13px;color:#BC002D;">Sua nota ficou abaixo de 6: você pode reenviar esta tarefa mais ${reenviosRestantes} ${reenviosRestantes === 1 ? "vez" : "vezes"}.</p>` : ""}
@@ -1150,7 +1153,7 @@ async function carregarProgresso(){
   } else {
     const pendencias = [];
     if(cert.aulas_pendentes > 0) pendencias.push(`${cert.aulas_pendentes} aula(s) sem a caixinha marcada`);
-    if(cert.tarefas_pendentes > 0) pendencias.push(`${cert.tarefas_pendentes} tarefa(s) sem a caixinha marcada ou sem aprovação`);
+    if(cert.tarefas_pendentes > 0) pendencias.push(`${cert.tarefas_pendentes} tarefa(s) pendente(s). O TCC é marcado como executado automaticamente após a aprovação`);
     if(cert.avaliacoes_pendentes > 0) pendencias.push(`${cert.avaliacoes_pendentes} avaliação(ões) sem nota mínima`);
     certEl.textContent = pendencias.length
       ? "Ainda falta: " + pendencias.join(", ") + "."
