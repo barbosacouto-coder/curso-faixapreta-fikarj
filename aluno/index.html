@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Área do Aluno — Curso de Formação de Faixas Pretas FIKARJ</title>
+<title>Área do Aluno — Academia FIKARJ</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <style>
@@ -73,7 +73,7 @@
 
 <div id="loginScreen">
   <h2>Área do Aluno</h2>
-  <p style="font-size:13px;color:#666;">Curso de Formação de Faixas Pretas — FIKARJ</p>
+  <p style="font-size:13px;color:#666;">Academia FIKARJ</p>
   <label>CPF</label>
   <input id="loginCpf" placeholder="só números ou com pontuação" />
   <label>Data de nascimento</label>
@@ -85,14 +85,20 @@
 <div id="app" style="display:none;">
   <header>
     <div>
-      <h1>Curso de Formação de Faixas Pretas — FIKARJ</h1>
+      <h1 id="tituloCurso">Academia FIKARJ</h1>
       <div class="sub" id="nomeAluno"></div>
       <div class="sub" id="dadosCadastroAluno" hidden></div>
     </div>
     <button id="logoutBtn">Sair</button>
   </header>
 
-  <main>
+  <main id="telaCursos" hidden>
+    <h2>Meus cursos</h2>
+    <div id="listaCursos"></div>
+  </main>
+
+  <main id="telaCurso" hidden>
+    <p style="margin:0 0 10px;"><a id="voltarCursos" href="index.html">← Meus cursos</a></p>
     <nav class="tabs">
       <button data-tab="aulas" class="ativo" id="tabAulasBtn">Minhas Aulas</button>
       <button data-tab="tarefas" id="tabTarefasBtn">Minhas Tarefas</button>
@@ -100,9 +106,9 @@
       <button data-tab="progresso" id="tabProgressoBtn">Meu Progresso</button>
       <button data-tab="professor" id="tabProfessorBtn" style="display:none;">Meus Alunos</button>
       <button data-tab="conselho" id="tabConselhoBtn" style="display:none;">Sugerir Tema</button>
-      <a href="../estudo-katas/index.html" style="background:var(--azul);color:#fff;border:1px solid var(--azul);padding:9px 14px;border-radius:999px;font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;">Estudo de Katas</a>
+      <a id="linkKatas" href="../estudo-katas/index.html" style="background:var(--azul);color:#fff;border:1px solid var(--azul);padding:9px 14px;border-radius:999px;font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;">Estudo de Katas</a>
     </nav>
-    <p class="card">Prazo para concluir o curso e enviar trabalhos e tarefas: <time datetime="2027-01-20T23:59:59-03:00">20/01/2027, às 23h59 (horário de Brasília)</time>.</p>
+    <p class="card" id="prazoCurso">Prazo para concluir o curso e enviar trabalhos e tarefas: <time datetime="2027-01-20T23:59:59-03:00">20/01/2027, às 23h59 (horário de Brasília)</time>.</p>
 
     <dialog id="avisoTccDialog" aria-labelledby="avisoTccTitulo" aria-describedby="avisoTccDetalhe"
       style="width:min(92vw,440px);border:0;border-radius:14px;padding:24px;box-shadow:0 12px 52px #0005;">
@@ -194,8 +200,8 @@
   </main>
 </div>
 
-<script src="../notas-curso.js"></script>
-<script src="../diploma-curso.js?v=registros1"></script>
+<script src="../notas-curso.js?v=cursos1"></script>
+<script src="../diploma-curso.js?v=cursos1"></script>
 <script>
 const SUPABASE_URL = "https://jhvbpssigakvhjfjqazc.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpodmJwc3NpZ2FrdmhqZmpxYXpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3OTU5MjcsImV4cCI6MjEwODM3MTkyN30.aDf6xB7B9XfPL49ZLCXi9PdDiKOPt4T_Anjxw98oyRE";
@@ -205,6 +211,8 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let alunoId = null;
 let meuPapel = "aluno";
+let cursoAtual = null; // {id, slug, nome} do curso aberto (?curso=slug)
+const ehFaixas = () => cursoAtual?.id === CURSO_FAIXAS;
 
 // ---------- LOGIN ----------
 document.getElementById("loginBtn").addEventListener("click", fazerLogin);
@@ -258,28 +266,7 @@ async function fazerLogin(){
     meuPapel = dados.role || "aluno";
 
     erroEl.textContent = "";
-    document.getElementById("loginScreen").style.display = "none";
-    document.getElementById("app").style.display = "block";
-    await mostrarCadastroAluno({ ...dados, id: alunoId });
-    // Presidente de associação (lista oficial do Portal FIKARJ): continua aluno/conselho
-    // e ganha a aba "Meus Alunos" (somente leitura) com os alunos da própria associação.
-    // Conselho de mestres é uma credencial a mais: o membro continua aluno e ganha "Sugerir Tema".
-    const [{ data: siglaPresidente }, { data: meuPerfil }] = await Promise.all([
-      sb.rpc("curso_presidente_sigla"),
-      sb.from("curso_perfis").select("conselho").eq("id", alunoId).maybeSingle(),
-    ]);
-    const souConselho = meuPapel === "conselho" || meuPerfil?.conselho === true;
-    if(meuPapel === "professor"){
-      ativarModoProfessor();
-      await carregarAlunosProfessor();
-    } else {
-      carregarTudo();
-      if(souConselho){
-        document.getElementById("tabConselhoBtn").style.display = "inline-block";
-        await carregarTelaSugestoes();
-      }
-      if(siglaPresidente) liberarMeusAlunosPresidente();
-    }
+    await entrar({ ...dados, id: alunoId });
   }catch(e){
     erroEl.textContent = "Erro de conexão: " + e.message;
   }
@@ -287,8 +274,81 @@ async function fazerLogin(){
 
 document.getElementById("logoutBtn").addEventListener("click", async () => {
   await sb.auth.signOut();
-  location.reload();
+  location.href = location.pathname;
 });
+
+// ---------- ENTRADA E "MEUS CURSOS" ----------
+// Usada no login e quando a sessão já existe. Cada curso abre com ?curso=slug (a página recarrega).
+async function entrar(perfil){
+  meuPapel = perfil.role || "aluno";
+  document.getElementById("loginScreen").style.display = "none";
+  document.getElementById("app").style.display = "block";
+  await mostrarCadastroAluno(perfil);
+
+  const pedido = new URLSearchParams(location.search).get("curso")
+    // links antigos (#tarefas) continuam abrindo o curso de Faixas Pretas
+    || (location.hash === "#tarefas" ? "faixas-pretas" : null);
+
+  let cursos;
+  if(meuPapel === "professor"){
+    // professor acompanha alunos mesmo sem estar matriculado
+    const { data, error } = await sb.from("curso_cursos").select("id, slug, nome, ordem").eq("publicado", true);
+    cursos = error ? null : data;
+  } else {
+    const { data, error } = await sb.from("curso_matriculas")
+      .select("curso_cursos(id, slug, nome, ordem, publicado)").eq("aluno_id", alunoId);
+    cursos = error ? null : data.map(m => m.curso_cursos).filter(c => c && c.publicado);
+  }
+  cursos?.sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome, "pt-BR"));
+
+  // professor com um curso só entra direto nele
+  const unicoDoProfessor = meuPapel === "professor" && cursos?.length === 1;
+  document.getElementById("voltarCursos").hidden = unicoDoProfessor;
+  const curso = cursos?.find(c => c.slug === pedido) || (unicoDoProfessor ? cursos[0] : null);
+  if(!curso){ mostrarCursos(cursos); return; }
+  await abrirCurso(curso);
+}
+
+function mostrarCursos(cursos){
+  document.getElementById("telaCursos").hidden = false;
+  const lista = document.getElementById("listaCursos");
+  if(!cursos){ lista.innerHTML = '<div class="card">Não foi possível carregar seus cursos. Recarregue a página.</div>'; return; }
+  if(!cursos.length){ lista.innerHTML = '<div class="card">Você ainda não está em nenhum curso.</div>'; return; }
+  lista.innerHTML = cursos.map(c => `
+    <div class="card">
+      <h3>${escapeHtml(c.nome)}</h3>
+      <a class="btn btn-azul" style="text-decoration:none;display:inline-block;" href="?curso=${encodeURIComponent(c.slug)}">Abrir curso</a>
+    </div>`).join("");
+}
+
+async function abrirCurso(curso){
+  cursoAtual = curso;
+  document.getElementById("tituloCurso").textContent = curso.nome + " — FIKARJ";
+  document.getElementById("telaCurso").hidden = false;
+  // prazo de 20/01/2027 e Estudo de Katas são do curso de Faixas Pretas
+  document.getElementById("prazoCurso").hidden = !ehFaixas();
+  document.getElementById("linkKatas").style.display = ehFaixas() ? "inline-flex" : "none";
+
+  // Presidente de associação (lista oficial do Portal FIKARJ): continua aluno/conselho
+  // e ganha a aba "Meus Alunos" (somente leitura) com os alunos da própria associação.
+  // Conselho de mestres é uma credencial a mais: o membro continua aluno e ganha "Sugerir Tema".
+  const [{ data: siglaPresidente }, { data: meuPerfil }] = await Promise.all([
+    sb.rpc("curso_presidente_sigla"),
+    sb.from("curso_perfis").select("conselho").eq("id", alunoId).maybeSingle(),
+  ]);
+  const souConselho = meuPapel === "conselho" || meuPerfil?.conselho === true;
+  if(meuPapel === "professor"){
+    ativarModoProfessor();
+    await carregarAlunosProfessor();
+  } else {
+    carregarTudo();
+    if(souConselho){
+      document.getElementById("tabConselhoBtn").style.display = "inline-block";
+      await carregarTelaSugestoes();
+    }
+    if(siglaPresidente) liberarMeusAlunosPresidente();
+  }
+}
 
 // ---------- TABS ----------
 document.querySelectorAll("nav.tabs button").forEach(btn => {
@@ -333,12 +393,17 @@ async function carregarAlunosProfessor(){
   const container = document.getElementById("listaAlunosProfessor");
   container.innerHTML = "<p>Carregando...</p>";
 
-  const { data: alunos, error: errAlunos } = await sb
-    .from("curso_perfis")
-    .select("id, nome_completo, faixa, associacao, em_exame")
-    .eq("role", "aluno")
-    .neq("id", alunoId)
-    .order("nome_completo");
+  const [{ data: visiveis, error: errPerfis }, { data: matriculas, error: errMatriculas }] = await Promise.all([
+    sb.from("curso_perfis")
+      .select("id, nome_completo, faixa, associacao, em_exame")
+      .eq("role", "aluno")
+      .neq("id", alunoId)
+      .order("nome_completo"),
+    sb.from("curso_matriculas").select("aluno_id").eq("curso_id", cursoAtual.id),
+  ]);
+  const errAlunos = errPerfis || errMatriculas;
+  const noCurso = new Set((matriculas || []).map(m => m.aluno_id));
+  const alunos = (visiveis || []).filter(a => noCurso.has(a.id));
 
   if(errAlunos){
     container.innerHTML = `<div class="card"><p class="msg erro">Erro ao carregar alunos: ${escapeHtml(errAlunos.message)}</p></div>`;
@@ -349,11 +414,13 @@ async function carregarAlunosProfessor(){
     return;
   }
 
-  const [{ data: avaliacoes }, { data: tarefas }, { data: aulasObrigatorias }] = await Promise.all([
-    sb.from("curso_avaliacoes").select("id, titulo, nota_minima_aprovacao").eq("publicado", true),
-    sb.from("curso_tarefas").select("id, titulo, so_exame").eq("publicado", true),
-    sb.from("curso_aulas").select("id").eq("publicado", true).eq("obrigatoria", true),
+  const [{ data: todasAvaliacoes }, { data: tarefas }, { data: todasAulas }] = await Promise.all([
+    sb.from("curso_avaliacoes").select("id, titulo, nota_minima_aprovacao, modulo_id, curso_modulos(curso_id)").eq("publicado", true),
+    sb.from("curso_tarefas").select("id, titulo, so_exame").eq("publicado", true).eq("curso_id", cursoAtual.id),
+    sb.from("curso_aulas").select("id, modulo_id, curso_modulos(curso_id)").eq("publicado", true).eq("obrigatoria", true),
   ]);
+  const avaliacoes = (todasAvaliacoes || []).filter(a => doCurso(a, cursoAtual.id));
+  const aulasObrigatorias = (todasAulas || []).filter(a => doCurso(a, cursoAtual.id));
   const totalAulasObrig = (aulasObrigatorias || []).length;
   const idsAulasObrig = new Set((aulasObrigatorias || []).map(a => a.id));
 
@@ -424,7 +491,7 @@ function ativarModoConselho(){
 }
 
 async function carregarTelaSugestoes(){
-  const { data: modulos } = await sb.from("curso_modulos").select("id, titulo").order("ordem");
+  const { data: modulos } = await sb.from("curso_modulos").select("id, titulo").eq("curso_id", cursoAtual.id).order("ordem");
   const sel = document.getElementById("sugestaoModulo");
   (modulos || []).forEach(m => {
     const o = document.createElement("option");
@@ -493,7 +560,7 @@ async function mostrarAvisoTcc(){
 async function carregarTudo(){
   if(location.hash === "#tarefas") document.getElementById("tabTarefasBtn").click();
   await carregarTarefas();
-  void mostrarAvisoTcc();
+  if(ehFaixas()) void mostrarAvisoTcc();
   await carregarAulas();
   await carregarAvaliacoesDisponiveis();
   await carregarRecuperacoes();
@@ -503,7 +570,7 @@ async function carregarTudo(){
 
 // ---------- AULAS ----------
 async function carregarAulas(){
-  const { data: modulos, error: modErr } = await sb.from("curso_modulos").select("*").order("ordem");
+  const { data: modulos, error: modErr } = await sb.from("curso_modulos").select("*").eq("curso_id", cursoAtual.id).order("ordem");
   const { data: progresso } = await sb.from("curso_progresso").select("aula_id, assistida").eq("aluno_id", alunoId);
   const assistidasSet = new Set((progresso || []).filter(p => p.assistida).map(p => p.aula_id));
 
@@ -654,7 +721,7 @@ async function verificarPrazoEnvio(){
 async function carregarTarefas(){
   const { data: enviosAbertos } = await sb.rpc("curso_envios_abertos");
   const prazoEncerrado = enviosAbertos === false;
-  const { data: todasTarefas, error } = await sb.from("curso_tarefas").select("*, curso_modulos(titulo)").order("criado_em");
+  const { data: todasTarefas, error } = await sb.from("curso_tarefas").select("*, curso_modulos(titulo)").eq("curso_id", cursoAtual.id).order("criado_em");
   const { data: minhasSubmissoes } = await sb.from("curso_submissoes").select("*").eq("aluno_id", alunoId);
   const { data: segundosTcc, error: erroSegundosTcc } = minhasSubmissoes?.length
     ? await sb.from("curso_tcc_segundos_envios").select("submissao_id, arquivo_path, enviado_em").in("submissao_id", minhasSubmissoes.map(s => s.id))
@@ -836,7 +903,7 @@ async function carregarTarefas(){
 // ---------- NOTAS ----------
 async function carregarAvaliacoesDisponiveis(){
   const divEl = document.getElementById("listaAvaliacoesDisponiveis");
-  const { data: avaliacoes, error: avErro } = await sb.from("curso_avaliacoes").select("id, titulo, descricao, link_url, no_site");
+  const { data: avaliacoes, error: avErro } = await sb.from("curso_avaliacoes").select("id, titulo, descricao, link_url, no_site, modulo_id, curso_modulos(curso_id)");
   const { data: notasFeitas } = await sb.from("curso_notas").select("avaliacao_id, nota").eq("aluno_id", alunoId);
   const { data: tentativas } = await sb.from("curso_tentativas").select("avaliacao_id, contada").eq("aluno_id", alunoId);
   const notaVigente = {};
@@ -846,7 +913,7 @@ async function carregarAvaliacoesDisponiveis(){
   // 2 tentativas que contam; se a nota vigente for menor que 6, mais 2 (total de 4)
   const abaixo6 = id => notaVigente[id] !== undefined && notaVigente[id] < 6;
   const limite = id => abaixo6(id) ? 4 : 2;
-  const pendentes = (avaliacoes || []).filter(a => a.no_site
+  const pendentes = (avaliacoes || []).filter(a => doCurso(a, cursoAtual.id)).filter(a => a.no_site
     ? (qtdTent[a.id] || 0) < limite(a.id)
     : (notaVigente[a.id] === undefined || (abaixo6(a.id) && (qtdTent[a.id] || 0) < 4)));
   if(avErro || !pendentes.length){
@@ -937,6 +1004,8 @@ async function carregarRecuperacoes(){
   const divEl = document.getElementById("listaRecuperacoes");
   // não recria a lista enquanto o aluno está com uma prova de recuperação aberta (perderia as marcações)
   if(divEl.querySelector(".formRecuperacao")) return;
+  // a consulta não informa o curso; por enquanto só Faixas Pretas tem recuperação
+  if(!ehFaixas()){ bloco.hidden = true; return; }
   const { data, error } = await sb.rpc("curso_recuperacoes_disponiveis");
   if(divEl.querySelector(".formRecuperacao")) return;   // abriu durante a consulta
   if(error || !data || !data.length){
@@ -1025,10 +1094,10 @@ async function abrirRecuperacao(recuperacaoId, botao){
 async function carregarNotas(){
   const id = alunoId;
   const [avaliacoes, notasCurso, recuperacoes, tarefas, perfil] = await Promise.all([
-    sb.from("curso_avaliacoes").select("id, titulo, nota_minima_aprovacao, curso_modulos(titulo, ordem)").eq("publicado", true),
+    sb.from("curso_avaliacoes").select("id, titulo, nota_minima_aprovacao, modulo_id, curso_modulos(titulo, ordem, curso_id)").eq("publicado", true),
     sb.from("curso_notas").select("avaliacao_id, nota, observacoes").eq("aluno_id", id),
     sb.rpc("curso_minhas_recuperacoes"),
-    tccsPublicados(sb),
+    tccsPublicados(sb, cursoAtual.id),
     sb.from("curso_perfis").select("em_exame").eq("id", id).maybeSingle()
   ]);
   const envios = tarefas.data?.length
@@ -1056,7 +1125,7 @@ async function carregarNotas(){
   }
   const porAv = {};
   (notas || []).forEach(n => { porAv[n.avaliacao_id] = n; });
-  const lista = (avs || []).slice().sort((x, y) => (x.curso_modulos?.ordem ?? 99) - (y.curso_modulos?.ordem ?? 99));
+  const lista = (avs || []).filter(av => doCurso(av, cursoAtual.id)).sort((x, y) => (x.curso_modulos?.ordem ?? 99) - (y.curso_modulos?.ordem ?? 99));
   const faltam = [];
   lista.forEach(av => {
     const n = porAv[av.id];
@@ -1093,7 +1162,7 @@ async function carregarNotas(){
     }
     const media = mediaCurso([...lista.map(av => porAv[av.id]?.nota), ...tccs.map(tcc => tcc.notaFinal)]);
     mediaEl.textContent = media.valor == null ? "Média disponível após o lançamento das notas."
-      : `${media.completa ? "Média final" : "Média parcial"}: ${fmtNota(media.valor)}. Cada avaliação e o TCC aprovado têm o mesmo peso.`;
+      : `${media.completa ? "Média final" : "Média parcial"}: ${fmtNota(media.valor)}. ${ehFaixas() ? "Cada avaliação e o TCC aprovado têm o mesmo peso." : "Cada avaliação tem o mesmo peso."}`;
     if(!lista.length && !tccs.length){
       tbody.innerHTML = '<tr><td colspan="4">Nenhuma avaliação publicada ainda.</td></tr>';
     }
@@ -1107,9 +1176,9 @@ async function carregarNotas(){
 
 // ---------- PROGRESSO ----------
 async function carregarProgresso(){
-  const { data: aulasPub } = await sb.from("curso_aulas").select("id");
+  const { data: aulasPub } = await sb.from("curso_aulas").select("id, modulo_id, curso_modulos(curso_id)");
   const { data: progresso } = await sb.from("curso_progresso").select("aula_id").eq("aluno_id", alunoId).eq("assistida", true);
-  const idsPub = new Set((aulasPub || []).map(a => a.id));
+  const idsPub = new Set((aulasPub || []).filter(a => doCurso(a, cursoAtual.id)).map(a => a.id));
   const assistidas = (progresso || []).filter(p => idsPub.has(p.aula_id)).length;
   const total = idsPub.size;
   const pct = total > 0 ? Math.round((assistidas / total) * 100) : 0;
@@ -1117,7 +1186,7 @@ async function carregarProgresso(){
   document.getElementById("progressoTexto").textContent = `Você marcou ${assistidas} de ${total} aulas como vistas.`;
   document.getElementById("progressoBarra").style.width = pct + "%";
 
-  const { data: certRows, error: certErro } = await sb.rpc("curso_calcular_certificado", { p_aluno_id: alunoId });
+  const { data: certRows, error: certErro } = await sb.rpc("curso_calcular_certificado", { p_aluno_id: alunoId, p_curso_id: cursoAtual.id });
   const cert = (certRows && certRows[0]) || null;
   const certEl = document.getElementById("certificadoStatus");
   const certBtnContainer = document.getElementById("certificadoBtnContainer");
@@ -1139,9 +1208,9 @@ async function carregarProgresso(){
     btn.addEventListener("click", async () => {
       btn.disabled = true;
       try {
-        const historico = await montarHistoricoDiploma(sb, alunoId);
+        const historico = await montarHistoricoDiploma(sb, alunoId, cursoAtual.id);
         const dados = await identificacaoDiploma(sb, alunoId);
-        await gerarCertificadoPdf(cert, historico, dados);
+        await gerarCertificadoPdf(cert, historico, dados, cursoAtual.nome);
       } catch {
         certEl.textContent = "Não foi possível gerar o PDF com os dados cadastrais e o histórico completos. Tente novamente.";
         certEl.style.color = "#777";
@@ -1153,7 +1222,7 @@ async function carregarProgresso(){
   } else {
     const pendencias = [];
     if(cert.aulas_pendentes > 0) pendencias.push(`${cert.aulas_pendentes} aula(s) sem a caixinha marcada`);
-    if(cert.tarefas_pendentes > 0) pendencias.push(`${cert.tarefas_pendentes} tarefa(s) pendente(s). O TCC é marcado como executado automaticamente após a aprovação`);
+    if(cert.tarefas_pendentes > 0) pendencias.push(`${cert.tarefas_pendentes} tarefa(s) pendente(s)${ehFaixas() ? ". O TCC é marcado como executado automaticamente após a aprovação" : ""}`);
     if(cert.avaliacoes_pendentes > 0) pendencias.push(`${cert.avaliacoes_pendentes} avaliação(ões) sem nota mínima`);
     certEl.textContent = pendencias.length
       ? "Ainda falta: " + pendencias.join(", ") + "."
@@ -1192,10 +1261,7 @@ sb.auth.getSession().then(async ({ data }) => {
     const { data: perfil } = await sb.from("curso_perfis").select("*").eq("id", userData.user.id).maybeSingle();
     if(perfil && perfil.ativo){
       alunoId = userData.user.id;
-      document.getElementById("loginScreen").style.display = "none";
-      document.getElementById("app").style.display = "block";
-      await mostrarCadastroAluno(perfil);
-      carregarTudo();
+      await entrar(perfil);
     }
   }
 });

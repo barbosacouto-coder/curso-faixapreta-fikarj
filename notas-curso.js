@@ -1,6 +1,15 @@
-function tccsPublicados(sb) {
+// Curso de Formação de Faixas Pretas (id fixo no banco). É o padrão quando o curso não é informado.
+const CURSO_FAIXAS = "00000000-0000-4000-8000-000000000001";
+
+// Aula ou avaliação pertence ao curso pelo módulo; sem módulo, é de Faixas Pretas (mesma regra do banco).
+// A consulta precisa trazer modulo_id e curso_modulos(curso_id).
+function doCurso(item, cursoId) {
+  return item.modulo_id ? item.curso_modulos?.curso_id === cursoId : cursoId === CURSO_FAIXAS;
+}
+
+function tccsPublicados(sb, cursoId = CURSO_FAIXAS) {
   return sb.from("curso_tarefas").select("id, titulo, so_exame")
-    .eq("publicado", true).ilike("titulo", "TCC%");
+    .eq("publicado", true).eq("curso_id", cursoId).ilike("titulo", "TCC%");
 }
 
 function notasDeTcc(tarefas, envios, emExame) {
