@@ -50,8 +50,11 @@ Pretas da FIKARJ (Federação Interestilos de Karate do Rio de Janeiro), onde:
   - Continua sendo possível adicionar um aluno avulso manualmente (ex.:
     alguém fora da base de atletas), usando CPF + data de nascimento em vez
     de e-mail.
-  - Isso ainda não é autocadastro aberto: o aluno só existe no sistema
-    depois que o admin importou/cadastrou — ver restrição no item 8.
+  - **Academia FIKARJ (revisado em 29/12/2026)**: há vários cursos
+    (`curso_cursos` e `curso_matriculas`). Curso marcado como `aberto` e
+    `publicado` vale para todos os atletas da base: a conta é criada no
+    1º login (CPF + nascimento). Faixas Pretas não é aberto — só entra quem
+    o admin importou ou cadastrou.
 - Trabalhos enviados pelos alunos: podem ser documentos/imagens (upload de
   arquivo) OU vídeos gravados pelo aluno (enviados como link externo —
   YouTube/Drive do próprio aluno, não upload direto, para não esgotar o
@@ -192,8 +195,9 @@ antecipadamente.)
 - **Nunca** expor a `service_role key` do Supabase no frontend/código
   público — toda operação sensível (criar aluno, etc.) passa por Edge
   Function.
-- **Nunca** permitir autocadastro aberto de alunos — contas só são criadas
-  pelo admin.
+- **Nunca** permitir autocadastro aberto — só ganha conta quem o admin
+  cadastrou ou, havendo curso aberto, o atleta que já está na tabela
+  `atletas` (ver item 2).
 - **Nunca** armazenar vídeo de aula ou vídeo de trabalho do aluno dentro do
   Supabase Storage — vídeos sempre por link externo (YouTube/Drive), para
   não esgotar o plano gratuito.

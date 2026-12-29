@@ -22,6 +22,41 @@ function gerarSenhaInterna(): string {
   return senha;
 }
 
+// 1º acesso: cria a conta só se CPF e nascimento baterem com a base da federação.
+// Só lê a tabela `atletas`. Quem já tem perfil (mesmo com outra data) nunca é recriado.
+async function criarContaDoAtleta(adminClient: any, cpf: string, nascimento: string) {
+  const { data: jaTem } = await adminClient.from("curso_perfis").select("id").eq("cpf", cpf).maybeSingle();
+  if (jaTem) return;
+
+  const formatado = cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+  const { data: atletas } = await adminClient
+    .from("atletas")
+    .select("registro, nome, graduacao, associacao, cnkb")
+    .in("cpf", [cpf, formatado])
+    .eq("nascimento", nascimento);
+  if (!atletas || atletas.length !== 1 || !atletas[0].nome) return;
+  const atleta = atletas[0];
+
+  const email = `${cpf}@aluno.cursofikarj.app`;
+  const { data: novo, error: criarErr } = await adminClient.auth.admin.createUser({
+    email, password: gerarSenhaInterna(), email_confirm: true,
+  });
+  if (criarErr || !novo?.user) {
+    console.error("1º acesso, criar usuário:", criarErr?.message);
+    return;
+  }
+
+  const { error: insertErr } = await adminClient.from("curso_perfis").insert({
+    id: novo.user.id, nome_completo: atleta.nome, email, cpf, nascimento,
+    faixa: atleta.graduacao, associacao: atleta.associacao,
+    registro_fikarj: atleta.registro, cnkb: atleta.cnkb, role: "aluno", ativo: true,
+  });
+  if (insertErr) {
+    console.error("1º acesso, criar perfil:", insertErr.message);
+    await adminClient.auth.admin.deleteUser(novo.user.id);
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
@@ -60,18 +95,40 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const { data: perfil, error: perfilErr } = await adminClient
+    const buscarPerfil = () => adminClient
       .from("curso_perfis")
       .select("id, nome_completo, ativo, role, associacao")
       .eq("cpf", cpf)
       .eq("nascimento", nascimento)
       .maybeSingle();
 
+    let { data: perfil, error: perfilErr } = await buscarPerfil();
+
+    // cursos abertos a todos os atletas da federação (nenhum = ninguém ganha conta sozinho)
+    const { data: abertos } = await adminClient
+      .from("curso_cursos").select("id").eq("aberto", true).eq("publicado", true);
+    const cursosAbertos: string[] = (abertos ?? []).map((c: { id: string }) => c.id);
+
+    if (!perfilErr && !perfil && cursosAbertos.length) {
+      await criarContaDoAtleta(adminClient, cpf, nascimento);
+      // relê: os bloqueios do banco podem ter gravado a conta como inativa
+      ({ data: perfil, error: perfilErr } = await buscarPerfil());
+    }
+
     if (perfilErr || !perfil || !perfil.ativo) {
       await adminClient.from("curso_login_tentativas").insert({ cpf });
       return new Response(JSON.stringify({ erro: "CPF ou data de nascimento não encontrados, ou cadastro inativo" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    // login correto: matricula nos cursos abertos (falha aqui não impede o acesso)
+    if (cursosAbertos.length) {
+      const { error: matErr } = await adminClient.from("curso_matriculas").upsert(
+        cursosAbertos.map((curso_id) => ({ aluno_id: perfil.id, curso_id })),
+        { onConflict: "aluno_id,curso_id", ignoreDuplicates: true },
+      );
+      if (matErr) console.error("matrícula automática:", matErr.message);
     }
 
     // login correto: limpa tentativas antigas desse CPF

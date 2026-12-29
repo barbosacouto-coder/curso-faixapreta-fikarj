@@ -24,6 +24,16 @@ function gerarSenhaInterna(): string {
   return senha;
 }
 
+// Curso de Formação de Faixas Pretas (id fixo criado na migração academia_etapa1_cursos)
+const CURSO_FAIXAS = "00000000-0000-4000-8000-000000000001";
+async function matricularFaixas(adminClient: any, alunoId: string) {
+  const { error } = await adminClient.from("curso_matriculas").upsert(
+    { aluno_id: alunoId, curso_id: CURSO_FAIXAS },
+    { onConflict: "aluno_id,curso_id", ignoreDuplicates: true },
+  );
+  return error;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
@@ -89,6 +99,8 @@ Deno.serve(async (req: Request) => {
 
       const { data: jaExiste } = await adminClient.from("curso_perfis").select("id").eq("cpf", cpf).maybeSingle();
       if (jaExiste) {
+        const matErr = await matricularFaixas(adminClient, jaExiste.id);
+        if (matErr) resultado.erros.push(`${atleta.nome} — matrícula: ${matErr.message}`);
         resultado.ja_existiam.push(atleta.nome);
         continue;
       }
@@ -121,6 +133,9 @@ Deno.serve(async (req: Request) => {
         resultado.erros.push(`${atleta.nome} — ${insertErr.message}`);
         continue;
       }
+
+      const matErr = await matricularFaixas(adminClient, novoUsuario.user.id);
+      if (matErr) resultado.erros.push(`${atleta.nome} — matrícula: ${matErr.message}`);
 
       resultado.importados.push(atleta.nome);
     }

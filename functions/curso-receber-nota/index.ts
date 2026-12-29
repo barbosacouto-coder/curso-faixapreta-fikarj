@@ -68,6 +68,15 @@ Deno.serve(async (req: Request) => {
   if (!perfil.ativo) return await pendente("Aluno inativo");
   if (!nomeConfere(body.nome, perfil.nome_completo)) return await pendente("Nome não confere com o CPF");
 
+  const { data: av } = await admin.from("curso_avaliacoes").select("modulo_id").eq("id", avaliacaoId).maybeSingle();
+  const { data: modulo } = av?.modulo_id
+    ? await admin.from("curso_modulos").select("curso_id").eq("id", av.modulo_id).maybeSingle()
+    : { data: null };
+  const cursoId = modulo?.curso_id ?? "00000000-0000-4000-8000-000000000001";
+  const { data: matricula } = await admin.from("curso_matriculas")
+    .select("aluno_id").eq("aluno_id", perfil.id).eq("curso_id", cursoId).maybeSingle();
+  if (!matricula) return await pendente("Aluno não matriculado no curso desta avaliação");
+
   const { data, error } = await admin.rpc("curso_registrar_tentativa", {
     p_avaliacao: avaliacaoId, p_aluno: perfil.id, p_pontos: pontos, p_response_id: responseId,
   });

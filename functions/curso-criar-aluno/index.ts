@@ -27,6 +27,16 @@ function gerarSenhaInterna(): string {
   return senha;
 }
 
+// Curso de Formação de Faixas Pretas (id fixo criado na migração academia_etapa1_cursos)
+const CURSO_FAIXAS = "00000000-0000-4000-8000-000000000001";
+async function matricularFaixas(adminClient: any, alunoId: string) {
+  const { error } = await adminClient.from("curso_matriculas").upsert(
+    { aluno_id: alunoId, curso_id: CURSO_FAIXAS },
+    { onConflict: "aluno_id,curso_id", ignoreDuplicates: true },
+  );
+  return error;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
@@ -86,6 +96,20 @@ Deno.serve(async (req: Request) => {
 
     const { data: existente } = await adminClient.from("curso_perfis").select("id").eq("cpf", cpf).maybeSingle();
     if (existente) {
+      // quem entrou só por um curso aberto ainda pode ser incluído em Faixas Pretas
+      const { data: jaMatriculado } = await adminClient.from("curso_matriculas")
+        .select("aluno_id").eq("aluno_id", existente.id).eq("curso_id", CURSO_FAIXAS).maybeSingle();
+      if (!jaMatriculado) {
+        const matErr = await matricularFaixas(adminClient, existente.id);
+        if (matErr) {
+          return new Response(JSON.stringify({ erro: matErr.message }), {
+            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify({ sucesso: true, aluno_id: existente.id, nome_completo, cpf }), {
+          status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       return new Response(JSON.stringify({ erro: "Já existe um aluno cadastrado com esse CPF" }), {
         status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -109,6 +133,13 @@ Deno.serve(async (req: Request) => {
       await adminClient.auth.admin.deleteUser(novoUsuario.user.id);
       return new Response(JSON.stringify({ erro: insertErr.message }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const matErr = await matricularFaixas(adminClient, novoUsuario.user.id);
+    if (matErr) {
+      return new Response(JSON.stringify({ erro: "Conta criada, mas sem matrícula: " + matErr.message }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
