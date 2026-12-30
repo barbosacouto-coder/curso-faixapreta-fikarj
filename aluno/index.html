@@ -108,6 +108,7 @@
       <button data-tab="conselho" id="tabConselhoBtn" style="display:none;">Sugerir Tema</button>
       <a id="linkKatas" href="../estudo-katas/index.html" style="background:var(--azul);color:#fff;border:1px solid var(--azul);padding:9px 14px;border-radius:999px;font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;">Estudo de Katas</a>
     </nav>
+    <p class="card" id="prazoOutroCurso" hidden></p>
     <p class="card" id="prazoCurso">Prazo para concluir o curso e enviar trabalhos e tarefas: <time datetime="2027-01-20T23:59:59-03:00">20/01/2027, às 23h59 (horário de Brasília)</time>.</p>
 
     <dialog id="avisoTccDialog" aria-labelledby="avisoTccTitulo" aria-describedby="avisoTccDetalhe"
@@ -292,11 +293,11 @@ async function entrar(perfil){
   let cursos;
   if(meuPapel === "professor"){
     // professor acompanha alunos mesmo sem estar matriculado
-    const { data, error } = await sb.from("curso_cursos").select("id, slug, nome, ordem").eq("publicado", true);
+    const { data, error } = await sb.from("curso_cursos").select("id, slug, nome, ordem, prazo_ate").eq("publicado", true);
     cursos = error ? null : data;
   } else {
     const { data, error } = await sb.from("curso_matriculas")
-      .select("curso_cursos(id, slug, nome, ordem, publicado)").eq("aluno_id", alunoId);
+      .select("curso_cursos(id, slug, nome, ordem, publicado, prazo_ate)").eq("aluno_id", alunoId);
     cursos = error ? null : data.map(m => m.curso_cursos).filter(c => c && c.publicado);
   }
   cursos?.sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome, "pt-BR"));
@@ -327,6 +328,9 @@ async function abrirCurso(curso){
   document.getElementById("telaCurso").hidden = false;
   // prazo de 20/01/2027 e Estudo de Katas são do curso de Faixas Pretas
   document.getElementById("prazoCurso").hidden = !ehFaixas();
+  const outroPrazo = document.getElementById("prazoOutroCurso");
+  outroPrazo.hidden = ehFaixas() || !curso.prazo_ate;
+  if(!outroPrazo.hidden) outroPrazo.textContent = "Prazo para concluir o curso: " + new Date(new Date(curso.prazo_ate) - 1000).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) + ", às 23h59 (horário de Brasília).";
   document.getElementById("linkKatas").style.display = ehFaixas() ? "inline-flex" : "none";
 
   // Presidente de associação (lista oficial do Portal FIKARJ): continua aluno/conselho
