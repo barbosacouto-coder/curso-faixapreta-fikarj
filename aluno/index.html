@@ -290,25 +290,31 @@ async function entrar(perfil){
     // links antigos (#tarefas) continuam abrindo o curso de Faixas Pretas
     || (location.hash === "#tarefas" ? "faixas-pretas" : null);
 
-  let cursos;
-  if(meuPapel === "professor"){
-    // professor acompanha alunos mesmo sem estar matriculado
-    const { data, error } = await sb.from("curso_cursos").select("id, slug, nome, ordem, prazo_ate").eq("publicado", true);
-    cursos = error ? null : data;
-  } else {
-    const { data, error } = await sb.from("curso_matriculas")
-      .select("curso_cursos(id, slug, nome, ordem, publicado, prazo_ate)").eq("aluno_id", alunoId);
-    cursos = error ? null : data.map(m => m.curso_cursos).filter(c => c && c.publicado);
+  // matrícula do próprio usuário: diz a partir de quando o curso abre e o prazo dele
+  const { data: matriculas, error: matErro } = await sb.from("curso_matriculas")
+    .select("libera_em, prazo_ate, curso_cursos(id, slug, nome, ordem, publicado, libera_em, prazo_ate)").eq("aluno_id", alunoId);
+  const minhas = (matriculas || []).filter(m => m.curso_cursos?.publicado).map(m => ({
+    ...m.curso_cursos,
+    libera_em: m.libera_em || m.curso_cursos.libera_em,
+    prazo_ate: m.prazo_ate || m.curso_cursos.prazo_ate,
+  }));
+  let cursos = matErro ? null : minhas;
+  if(meuPapel === "professor" && cursos){
+    // professor acompanha os alunos de Faixas Pretas mesmo sem estar matriculado
+    const { data: faixas } = await sb.from("curso_cursos").select("id, slug, nome, ordem, prazo_ate").eq("id", CURSO_FAIXAS).eq("publicado", true);
+    cursos = [...(faixas || []), ...minhas.filter(c => c.id !== CURSO_FAIXAS)];
   }
   cursos?.sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome, "pt-BR"));
 
   // professor com um curso só entra direto nele
   const unicoDoProfessor = meuPapel === "professor" && cursos?.length === 1;
   document.getElementById("voltarCursos").hidden = unicoDoProfessor;
-  const curso = cursos?.find(c => c.slug === pedido) || (unicoDoProfessor ? cursos[0] : null);
+  const curso = cursos?.find(c => c.slug === pedido && !aindaFechado(c)) || (unicoDoProfessor ? cursos[0] : null);
   if(!curso){ mostrarCursos(cursos); return; }
   await abrirCurso(curso);
 }
+
+function aindaFechado(c){ return !!c.libera_em && new Date(c.libera_em) > new Date(); }
 
 function mostrarCursos(cursos){
   document.getElementById("telaCursos").hidden = false;
@@ -318,7 +324,9 @@ function mostrarCursos(cursos){
   lista.innerHTML = cursos.map(c => `
     <div class="card">
       <h3>${escapeHtml(c.nome)}</h3>
-      <a class="btn btn-azul" style="text-decoration:none;display:inline-block;" href="?curso=${encodeURIComponent(c.slug)}">Abrir curso</a>
+      ${aindaFechado(c)
+        ? `<p>Disponível a partir de ${new Date(c.libera_em).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}.</p>`
+        : `<a class="btn btn-azul" style="text-decoration:none;display:inline-block;" href="?curso=${encodeURIComponent(c.slug)}">Abrir curso</a>`}
     </div>`).join("");
 }
 
@@ -341,7 +349,7 @@ async function abrirCurso(curso){
     sb.from("curso_perfis").select("conselho").eq("id", alunoId).maybeSingle(),
   ]);
   const souConselho = meuPapel === "conselho" || meuPerfil?.conselho === true;
-  if(meuPapel === "professor"){
+  if(meuPapel === "professor" && ehFaixas()){
     ativarModoProfessor();
     await carregarAlunosProfessor();
   } else {
