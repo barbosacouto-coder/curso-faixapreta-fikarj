@@ -1276,7 +1276,7 @@ async function carregarModulos(){
           ${lista.length ? lista.map(a => `
             <tr data-aula="${a.id}">
               <td>${escapeHtml(a.titulo)}</td>
-              <td>${escapeHtml(a.youtube_id || "")}</td>
+              <td>${a.youtube_id ? `<a class="btn btn-azul" style="text-decoration:none;white-space:nowrap;" href="https://youtu.be/${encodeURIComponent(a.youtube_id)}" target="_blank" rel="noopener">▶ Assistir</a>` : '<span style="color:#999;">—</span>'}</td>
               <td>${a.obrigatoria ? "Sim" : "Não"}</td>
               <td><span class="tag ${a.publicado ? "tag-aprovado" : "tag-pendente"}">${a.publicado ? "Publicada" : "Oculta"}</span></td>
               <td>${a.material_url ? `<a href="#" class="abrirMat" data-url="${escapeHtml(a.material_url)}">${escapeHtml(a.material_url.startsWith("storage:") ? nomeMaterial(a.material_url) : "Abrir link")}</a>` : '<span style="color:#999;">—</span>'}</td>
