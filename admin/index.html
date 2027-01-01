@@ -300,7 +300,7 @@
           <div><label>Módulo</label><select id="novaAvaliacaoModulo"></select></div>
           <div><label>Título</label><input id="novaAvaliacaoTitulo" /></div>
           <div><label>Nota máxima</label><input id="novaAvaliacaoNotaMax" type="number" value="10" /></div>
-          <div><label>Nota mínima para aprovação</label><input id="novaAvaliacaoNotaMin" type="number" value="7" /></div>
+          <div><label>Nota mínima para aprovação</label><input id="novaAvaliacaoNotaMin" type="number" value="6" /></div>
           <div><label>Link da avaliação (opcional)</label><input id="novaAvaliacaoLink" placeholder="ex: link do Google Forms" /></div>
         </div>
         <div class="campo"><label>Descrição</label><textarea id="novaAvaliacaoDescricao"></textarea></div>
@@ -1448,7 +1448,7 @@ document.getElementById("criarAvaliacaoBtn").addEventListener("click", async () 
   const descricao = document.getElementById("novaAvaliacaoDescricao").value.trim();
   const link_url = document.getElementById("novaAvaliacaoLink").value.trim() || null;
   const nota_maxima = parseFloat(document.getElementById("novaAvaliacaoNotaMax").value || "10");
-  const nota_minima_aprovacao = parseFloat(document.getElementById("novaAvaliacaoNotaMin").value || "7");
+  const nota_minima_aprovacao = parseFloat(document.getElementById("novaAvaliacaoNotaMin").value || "6");
   const msgEl = document.getElementById("criarAvaliacaoMsg");
   if(!titulo || !modulo_id){ msgEl.textContent = "Escolha o módulo e dê um título."; msgEl.className = "msg erro"; return; }
   const { error } = await sb.from("curso_avaliacoes").insert({ modulo_id, titulo, descricao, link_url, nota_maxima, nota_minima_aprovacao, ...ocultoForaDeFaixas() });
